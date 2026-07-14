@@ -1,0 +1,115 @@
+{
+  "name": "@quotyai/core",
+  "version": "0.1.0",
+  "description": "QuotyAI Core - Business logic library (services, schemas, AI agents, models)",
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "bun": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./services/*": {
+      "bun": "./src/services/*",
+      "types": "./dist/services/*.d.ts",
+      "import": "./dist/services/*.js",
+      "default": "./dist/services/*.js"
+    },
+    "./schemas/*": {
+      "bun": "./src/schemas/*",
+      "types": "./dist/schemas/*.d.ts",
+      "import": "./dist/schemas/*.js",
+      "default": "./dist/schemas/*.js"
+    },
+    "./ai-agents/*": {
+      "bun": "./src/ai-agents/*",
+      "types": "./dist/ai-agents/*.d.ts",
+      "import": "./dist/ai-agents/*.js",
+      "default": "./dist/ai-agents/*.js"
+    },
+    "./models/*": {
+      "bun": "./src/models/*",
+      "types": "./dist/models/*.d.ts",
+      "import": "./dist/models/*.js",
+      "default": "./dist/models/*.js"
+    },
+    "./auth/*": {
+      "bun": "./src/auth/*",
+      "types": "./dist/auth/*.d.ts",
+      "import": "./dist/auth/*.js",
+      "default": "./dist/auth/*.js"
+    },
+    "./config/*": {
+      "bun": "./src/config/*",
+      "types": "./dist/config/*.d.ts",
+      "import": "./dist/config/*.js",
+      "default": "./dist/config/*.js"
+    },
+    "./utils/*": {
+      "bun": "./src/utils/*",
+      "types": "./dist/utils/*.d.ts",
+      "import": "./dist/utils/*.js",
+      "default": "./dist/utils/*.js"
+    },
+    "./i18n/*": {
+      "bun": "./src/i18n/*",
+      "types": "./dist/i18n/*.d.ts",
+      "import": "./dist/i18n/*.js",
+      "default": "./dist/i18n/*.js"
+    },
+    "./chatwoot/*": {
+      "bun": "./src/chatwoot/*",
+      "types": "./dist/chatwoot/*.d.ts",
+      "import": "./dist/chatwoot/*.js",
+      "default": "./dist/chatwoot/*.js"
+    },
+    "./di": {
+      "bun": "./src/di.ts",
+      "types": "./dist/di.d.ts",
+      "import": "./dist/di.js",
+      "default": "./dist/di.js"
+    },
+    "./handbooks/*": {
+      "bun": "./src/handbooks/*",
+      "types": "./dist/handbooks/*.d.ts",
+      "import": "./dist/handbooks/*.js",
+      "default": "./dist/handbooks/*.js"
+    }
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "build:watch": "tsc --watch",
+    "check": "tsc --noEmit",
+    "prepublishOnly": "bun run build"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/WitcherD/QuotyAI.git"
+  },
+  "keywords": [
+    "ai",
+    "sales",
+    "chatbot",
+    "agent",
+    "quotyai"
+  ],
+  "author": "",
+  "license": "MIT",
+  "bugs": {
+    "url": "https://github.com/WitcherD/QuotyAI/issues"
+  },
+  "homepage": "https://github.com/WitcherD/QuotyAI#readme",
+  "devDependencies": {
+    "@types/bun": "^1.3.14",
+    "typescript": "^7.0.2"
+  }
+}
