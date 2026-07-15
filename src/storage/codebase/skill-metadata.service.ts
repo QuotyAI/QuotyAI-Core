@@ -1,11 +1,12 @@
 import { injectable } from 'tsyringe';
 import { ObjectId } from 'mongodb';
 import { getLogger } from '@logtape/logtape';
-import type { QuotyAIMongoDb } from '../../config/database.config.js';
+import { createRequire } from 'node:module';
+import { QuotyAIMongoDb } from '../../config/database.config.js';
 
 const logger = getLogger(['skill-metadata-service']);
 
-// eslint-disable-next-line @typescript-eslint/no-require-imports
+const require = createRequire(import.meta.url);
 const semver = require('semver') as { satisfies(version: string, range: string): boolean };
 
 export interface SkillStatus {
