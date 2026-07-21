@@ -38,10 +38,15 @@ The platform targets **small businesses and solo entrepreneurs** (cafes, homesta
 
 ## What's NOT Included (stays private)
 
+The following are excluded from this open-source repository to preserve commercial viability for a future SaaS product:
+
+- **Frontend** — Angular 21 admin dashboard, customer-facing UI, analytics
 - **HTTP Routes** — Hono route handlers with request/response serialization
 - **Middleware** — Auth verification, tenant resolution, webhook auth
 - **Auth Implementations** — Firebase Admin SDK setup, API token hashing
 - **Server Entry** — `index.ts` server bootstrap
+- **Infrastructure** — Docker configs, CI/CD, deployment scripts
+- **Proprietary Integrations** — Payment processing, advanced analytics, billing
 
 ## Usage
 
@@ -107,6 +112,21 @@ npm run build
 # Check types
 npm run check
 ```
+
+## For Developers: LangChain Deep Agents
+
+This codebase uses **LangChain deepagents** in production configuration. If you're building advanced multi-agent systems with LangChain, study the agent implementations here as real-world reference:
+
+- **`ai-agents/sales-assistant-skill-builder/`** — Two-tier deep agent with main orchestrator + codegen subagent, path-based security, automatic versioning, dependency cascade ordering, and human-in-the-loop via LangGraph interrupts
+- **`ai-agents/chat-reply-deepagent/`** — Pluggable skill/tool architecture with conditional activation, dual-format tools (LangChain + LiveKit), agent-in-a-tool pattern for order extraction, and channel-aware context dispatch
+
+Key patterns demonstrated:
+- `createDeepAgent()` with subagent registration and interrupt policies
+- `BackendProtocolV2` implementation for virtual filesystem over MongoDB
+- `@langchain/quickjs` code interpreter middleware for deterministic orchestration
+- Structured output with `withStructuredOutput()` and Zod schemas
+- Multi-model fallback chains
+- Observable agent tracing with OpenTelemetry
 
 ## License
 
