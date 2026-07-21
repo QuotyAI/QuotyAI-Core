@@ -10,7 +10,12 @@ This package contains the core business logic, schemas, AI agents, services, and
 |--------|-------------|
 | `services/` | Business logic services (tenants, businesses, dialogs, assistants, AI agents, omnichannel) |
 | `schemas/` | Zod validation schemas for all domain objects |
-| `ai-agents/` | LangChain-based AI agents for sales, OCR, coding, business facts, and more — see [`ai-agents/sales-assistant-skill-builder/README.md`](./src/ai-agents/sales-assistant-skill-builder/README.md) for the skill builder architecture |
+| `ai-agents/` | LangChain-based AI agents — each with its own README: |
+| | ↳ `chat-reply-deepagent/` — Customer-facing sales agent (text + voice) — [README](./src/ai-agents/chat-reply-deepagent/README.md) |
+| | ↳ `sales-assistant-skill-builder/` — Owner-facing skill builder agent — [README](./src/ai-agents/sales-assistant-skill-builder/README.md) |
+| | ↳ `ocr/` — OCR agent |
+| | ↳ `receipts/` — Receipt processing agent |
+| | ↳ `playground/` — Agent playground |
 | `models/` | MongoDB/MongoDB-compatible data model TypeScript types |
 | `auth/` | Auth provider interfaces (no concrete implementations with secrets) |
 | `config/` | Environment configuration helpers and database connection |
