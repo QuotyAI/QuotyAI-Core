@@ -3,12 +3,11 @@ import { getLogger } from '@logtape/logtape';
 import { SystemMessage, HumanMessage } from '@langchain/core/messages';
 import { z } from 'zod';
 import { initChatModel } from 'langchain/chat_models/universal';
-import { SalesBusinessAssistant } from '../../schemas/assistants/sales-assistants.schema.js';
-import { BusinessEntity } from '../../schemas/businesses/business-entities.schema.js';
+import { BusinessEntityDoc } from '../../collections/businesses.collections.js';
 import { LlmConversationHistoryMessage, LlmConversationHistoryMessageSchema } from '../../schemas/common.schema.js';
 import { LangchainInitModelConfigDoc } from '../../collections/byok.collections.js';
-import { SalesAssistantSkillsService } from '../../services/assistants/sales-assistant-skills.service.js';
-import { LOCKED_SKILL_NAMES, SkillNodeLoader, SalesAssistantLockedSkillResource } from '../../schemas/enums.schema.js';
+import { SkillsService } from '../../services/assistants/sales-assistant-skills.service.js';
+import { LOCKED_SKILL_NAMES, SkillNodeLoader, SalesAssistantLockedSkillResource, BusinessCodeBaseEnvironmentName } from '../../schemas/enums.schema.js';
 
 export interface SalesAssistantDemoConversationResponse {
   conversationHistory: LlmConversationHistoryMessage[];
@@ -25,20 +24,19 @@ export class AiSalesAssistantDemoConversationAgentService {
   private readonly logger = getLogger(AiSalesAssistantDemoConversationAgentService.name);
 
   constructor(
-    private readonly domainService: SalesAssistantSkillsService,
+    private readonly domainService: SkillsService,
   ) {
     this.logger.info('AiSalesAssistantDemoConversationAgentService initialized');
   }
 
   async generateDemoConversation(
-    assistant: SalesBusinessAssistant,
-    businessEntity: BusinessEntity,
+    businessEntity: BusinessEntityDoc,
     llmConfig: LangchainInitModelConfigDoc,
   ): Promise<SalesAssistantDemoConversationResponse> {
-    this.logger.info(`Generating demo conversation for assistant: ${assistant.name}, business: ${businessEntity.name}`);
+    this.logger.info(`Generating demo conversation for business: ${businessEntity.name}`);
 
     try {
-      const prompt = await this.buildPrompt(assistant, businessEntity);
+      const prompt = await this.buildPrompt(businessEntity);
       this.logger.debug(`Prompt generated: ${prompt.systemPrompt.length} characters`);
 
       const llm = await initChatModel(llmConfig.model, { ...llmConfig.additionalConfig });
@@ -54,12 +52,12 @@ export class AiSalesAssistantDemoConversationAgentService {
     }
   }
 
-  private async buildPrompt(assistant: SalesBusinessAssistant, businessEntity: BusinessEntity): Promise<{ systemPrompt: string; userMessage: string }> {
+  private async buildPrompt(businessEntity: BusinessEntityDoc): Promise<{ systemPrompt: string; userMessage: string }> {
     const businessEntityInfo = { name: businessEntity.name, industry: businessEntity.primaryIndustry, currency: businessEntity.currency };
-    const instructions = await this.buildAssistantInstructions(assistant, businessEntity);
-    const availableSkills = await this.getAvailableSkills(assistant);
+    const instructions = await this.buildAssistantInstructions(businessEntity);
+    const availableSkills = await this.getAvailableSkills(businessEntity);
     const orderSchema = await this.domainService.findSkillFileContent(
-      assistant.tenantId, assistant.businessEntityId,
+      businessEntity.tenantId, businessEntity._id,
       LOCKED_SKILL_NAMES[SkillNodeLoader.ORDER_SCHEMA],
       SalesAssistantLockedSkillResource.SCHEMA_SCHEMA_JSON,
     );
@@ -76,10 +74,6 @@ ${instructions}
 ${JSON.stringify(businessEntityInfo, null, 2)}
 </business-entity-info>
 
-<user-config>
-${JSON.stringify(assistant.quickConfig, null, 2)}
-</user-config>
-
 <available-skills>
 ${availableSkills.join(', ')}
 </available-skills>
@@ -89,24 +83,31 @@ ${orderSchema ? `<order-schema>\n${orderSchema}\n</order-schema>` : ''}`;
     return { systemPrompt, userMessage: 'Generate a demo conversation following the instructions above.' };
   }
 
-  private async buildAssistantInstructions(assistant: SalesBusinessAssistant, businessEntity: BusinessEntity): Promise<string> {
+  private async buildAssistantInstructions(businessEntity: BusinessEntityDoc): Promise<string> {
     const parts: string[] = [];
     parts.push(`You are a sales assistant for ${businessEntity.name}.`);
 
-    if (assistant.description) parts.push(assistant.description);
+    const envHead = businessEntity.codeBase?.environments?.[BusinessCodeBaseEnvironmentName.LIVE];
+    if (envHead?.salesAssistantQuickConfig) {
+      const config = envHead.salesAssistantQuickConfig;
+      if (config.displayAssistantName) parts.push(`Assistant name: ${config.displayAssistantName}`);
+    }
 
     return parts.join('\n');
   }
 
-  private async getAvailableSkills(assistant: SalesBusinessAssistant): Promise<string[]> {
+  private async getAvailableSkills(businessEntity: BusinessEntityDoc): Promise<string[]> {
     const skills: string[] = ['FAQ'];
-    const { tenantId, businessEntityId } = assistant;
+    const tenantId = businessEntity.tenantId;
+    const businessEntityId = businessEntity._id;
 
     if (await this.domainService.hasSkillFile(tenantId, businessEntityId, LOCKED_SKILL_NAMES[SkillNodeLoader.PRICING_FORMULA], SalesAssistantLockedSkillResource.SCRIPTS_FUNCTION_JS)) skills.push('Quotation');
     if (await this.domainService.hasSkillFile(tenantId, businessEntityId, LOCKED_SKILL_NAMES[SkillNodeLoader.SCHEDULING_FUNCTION], SalesAssistantLockedSkillResource.SCRIPTS_FUNCTION_JS)) skills.push('Scheduling');
     if (await this.domainService.hasSkillFile(tenantId, businessEntityId, LOCKED_SKILL_NAMES[SkillNodeLoader.OFFERINGS_SCHEMA], SalesAssistantLockedSkillResource.SCHEMA_SCHEMA_JSON)) skills.push('Offerings');
     if (await this.domainService.hasSkillFile(tenantId, businessEntityId, LOCKED_SKILL_NAMES[SkillNodeLoader.ORDER_SCHEMA], SalesAssistantLockedSkillResource.SCHEMA_SCHEMA_JSON)) skills.push('Order');
-    if (assistant.quickConfig?.notifyCustomerBeforeHandover !== undefined) skills.push('Handover');
+
+    const envHead = businessEntity.codeBase?.environments?.[BusinessCodeBaseEnvironmentName.LIVE];
+    if (envHead?.salesAssistantQuickConfig?.notifyCustomerBeforeHandover !== undefined) skills.push('Handover');
 
     return skills;
   }

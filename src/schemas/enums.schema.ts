@@ -113,15 +113,6 @@ export enum OrderValidationExpectedErrorType {
 export const OrderValidationExpectedErrorTypeSchema = z.enum(OrderValidationExpectedErrorType).meta({ ref: 'OrderValidationExpectedErrorType' });
 export type OrderValidationExpectedErrorTypeEnum = z.infer<typeof OrderValidationExpectedErrorTypeSchema>;
 
-export enum SalesAssistantFunctionTarget {
-  PRICING = 'pricing',
-  ORDER_VALIDATION = 'orderValidation',
-  SCHEDULING = 'scheduling'
-}
-
-export const SalesAssistantFunctionTargetSchema = z.enum(SalesAssistantFunctionTarget).meta({ ref: 'SalesAssistantFunctionTarget' });
-export type SalesAssistantFunctionTargetEnum = z.infer<typeof SalesAssistantFunctionTargetSchema>;
-
 export enum ProcessingStatus {
   PENDING = 'pending',
   PROCESSING = 'processing',
@@ -204,7 +195,7 @@ export enum LLMProvider {
 }
 
 export enum LLMProcessType {
-  SALES_ASSISTANT = 'SALES_ASSISTANT',
+  CHAT_AGENT = 'CHAT_AGENT',
   MANAGEMENT_AGENT = 'MANAGEMENT_AGENT',
   CODING_AGENT = 'CODING_AGENT'
 }
@@ -241,7 +232,6 @@ export enum LLMAgentId {
   AI_BUSINESS_DATA_MIGRATION = 'ai-business-data-migration.agent.ts',
   AI_LANGCHAIN_CHAT_SKILLED_SALES = 'ai-langchain-chat-skilled-sales.agent.ts',
   AI_SALES_ASSISTANT_DEMO = 'ai-sales-assistant-demo-conversation.agent.ts',
-  MANAGEMENT_ASSISTANT_CHATBOT = 'management-assistant.chatbot.ts',
   LIVEKIT_VOICE_SKILLED_SALES = 'ai-livekit-voice-skilled-sales.agent.ts',
   TELEGRAM_CONVERSATION_WORKFLOW = 'telegram-conversation-workflow.service.ts',
   FACEBOOK_CONVERSATION_WORKFLOW = 'facebook-conversation-workflow.service.ts',
@@ -299,11 +289,6 @@ export enum HandoverSensitivity {
 export enum SendingMessageMode {
   SILENT = 'silent',
   ACTIVE = 'active'
-}
-
-export enum AssistantSelectorStrategy {
-  FIXED_ASSISTANT = 'fixed_assistant',
-  DYNAMIC_LATEST = 'dynamic_latest',
 }
 
 export enum ConversationReplyActor {
@@ -421,7 +406,7 @@ export type MessageStatus = z.infer<typeof MessageStatusSchema>;
 export enum SenderTypeEnum {
   CONTACT = 'CONTACT',
   HUMAN_AGENT = 'HUMAN_AGENT',
-  AI_SALES_ASSISTANT = 'AI_SALES_ASSISTANT',
+  AI_CHAT_AGENT = 'AI_CHAT_AGENT',
   SYSTEM = 'SYSTEM'
 }
 
@@ -640,12 +625,6 @@ export const EvolutionSuggestionStatusSchema = z.enum(['pending', 'approved', 'r
  */
 export const EvolutionSuggestionTypeSchema = z.enum(EvolutionSuggestionType).meta({ ref: 'EvolutionSuggestionType' });
 
-/**
- * Assistant assignment mode enum
- */
-export const AssistantSelectorStrategySchema = z.enum(AssistantSelectorStrategy).meta({ ref: 'AssistantSelectorStrategy' });
-export type AssistantSelectorStrategyEnum = z.infer<typeof AssistantSelectorStrategySchema>;
-
 export enum TestStatus {
   PASSED = 'passed',
   FAILED = 'failed',
@@ -742,12 +721,14 @@ export enum BusinessCodeBaseEnvironmentEventAction {
 
 export const BusinessCodeBaseEnvironmentEventActionSchema = z.enum(BusinessCodeBaseEnvironmentEventAction).meta({ ref: 'BusinessCodeBaseEnvironmentEventAction' });
 
-export enum BusinessCodeBaseEnvironmentName {
-  NEXT = 'next',
-  LIVE = 'live',
-}
+export type BusinessCodeBaseEnvironmentName = string;
 
-export const BusinessCodeBaseEnvironmentNameSchema = z.enum(BusinessCodeBaseEnvironmentName).meta({ ref: 'BusinessCodeBaseEnvironmentName' });
+export const BusinessCodeBaseEnvironmentName = {
+  NEXT: 'next',
+  LIVE: 'live',
+} as const;
+
+export const BusinessCodeBaseEnvironmentNameSchema = z.enum(['next', 'live']).meta({ ref: 'BusinessCodeBaseEnvironmentName' });
 
 export enum BusinessCodeBaseFileChangeAction {
   ADDED = 'added',

@@ -35,7 +35,6 @@ export interface PlaygroundTestDialog {
   _id: ObjectId;
   tenantId: ObjectId;
   businessEntityId: ObjectId;
-  assistantId?: ObjectId;
   name: string;
   description?: string;
   messages: LlmConversationHistoryMessage[];
@@ -56,7 +55,6 @@ export interface CuratedDialogFilter {
 export interface PlaygroundDialogFilter {
   tenantId: ObjectId;
   businessEntityId?: string;
-  assistantId?: string;
   name?: string;
   sortBy?: string;
   sortOrder?: 'asc' | 'desc';
@@ -165,7 +163,6 @@ export class DialogsStorage {
       deletedAt: { $exists: false },
     };
     if (filter.businessEntityId) match.businessEntityId = new ObjectId(filter.businessEntityId);
-    if (filter.assistantId) match.assistantId = new ObjectId(filter.assistantId);
     if (filter.name) match.name = { $regex: filter.name, $options: 'i' };
 
     const sortField = filter.sortBy || 'createdAt';

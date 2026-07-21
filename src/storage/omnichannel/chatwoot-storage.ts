@@ -6,6 +6,7 @@ import {
   ExternalChatwootAccountDoc,
   ExternalChatwootReviewedConversationDoc,
 } from '../../collections/omnichannel.collections.js';
+import { AssistantRole } from '../../schemas/enums.schema.js';
 
 export interface CreateExternalAccountInput {
   tenantId: ObjectId;
@@ -28,8 +29,9 @@ export interface CreateInboxBridgeInput {
   createdChatwootInboxId?: number;
   latestConnectedChatwootInboxId?: number;
   apiKeyId: ObjectId;
-  assistantRole?: any;
-  assistantId?: ObjectId;
+  assistantRole?: AssistantRole;
+  businessEntityId?: ObjectId;
+  environmentName?: string;
   managementUrl?: string;
   messengerUrl?: string;
 }
@@ -109,7 +111,8 @@ export class ChatwootStorage {
       latestConnectedChatwootInboxId: input.latestConnectedChatwootInboxId,
       apiKeyId: input.apiKeyId,
       assistantRole: input.assistantRole,
-      assistantId: input.assistantId,
+      businessEntityId: input.businessEntityId,
+      environmentName: input.environmentName,
       managementUrl: input.managementUrl,
       messengerUrl: input.messengerUrl,
       createdAt: new Date(),
@@ -195,15 +198,15 @@ export class ChatwootStorage {
     });
   }
 
-  async findInboxBridgesByAssistantId(assistantId: ObjectId, tenantId: ObjectId): Promise<ChatwootInboxBridgeDoc[]> {
+  async findInboxBridgesByBusinessEntityId(businessEntityId: ObjectId, tenantId: ObjectId): Promise<ChatwootInboxBridgeDoc[]> {
     return this.db.chatwootInboxBridgesCollection
-      .find({ assistantId, tenantId, deletedAt: { $exists: false } })
+      .find({ businessEntityId, tenantId, deletedAt: { $exists: false } })
       .toArray();
   }
 
-  async findInboxBridgeByAssistantId(assistantId: ObjectId, tenantId: ObjectId): Promise<ChatwootInboxBridgeDoc | null> {
+  async findInboxBridgeByBusinessEntityId(businessEntityId: ObjectId, tenantId: ObjectId): Promise<ChatwootInboxBridgeDoc | null> {
     return this.db.chatwootInboxBridgesCollection.findOne({
-      assistantId,
+      businessEntityId,
       tenantId,
       deletedAt: { $exists: false },
     });

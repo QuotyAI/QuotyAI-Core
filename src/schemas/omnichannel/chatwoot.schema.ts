@@ -96,7 +96,8 @@ export const CreateExternalChatwootInboxBridgeSchema = z.object({
     chatwootInboxId: z.number().optional().meta({ description: 'Chatwoot inbox ID' }),
     apiKeyId: z.string().meta({ description: 'API key ID for authentication' }),
     assistantRole: AssistantRoleSchema.optional().meta({ description: 'Assistant role' }),
-    assistantId: z.string().optional().meta({ description: 'Assistant ID' }),
+    businessEntityId: z.string().optional().meta({ description: 'Business entity ID' }),
+    environmentName: z.string().optional().meta({ description: 'Code-base environment name' }),
 }).meta({ ref: 'CreateExternalChatwootInboxBridge' });
 
 /**
@@ -108,7 +109,8 @@ export const ConnectExternalChatwootInboxBridgeSchema = z.object({
     botAccessToken: z.string().meta({ description: 'Bot access token for Chatwoot' }),
     apiKeyId: z.string().meta({ description: 'API key ID for authentication' }),
     assistantRole: AssistantRoleSchema.optional().meta({ description: 'Assistant role' }),
-    assistantId: MongoDbIdParamSchema.optional().meta({ description: 'Assistant ID' }),
+    businessEntityId: MongoDbIdParamSchema.optional().meta({ description: 'Business entity ID' }),
+    environmentName: z.string().optional().meta({ description: 'Code-base environment name' }),
 }).meta({ ref: 'ConnectExternalChatwootInboxBridge' });
 
 /**
@@ -129,7 +131,8 @@ export const ExternalChatwootInboxBridgeSchema = z.object({
     latestConnectedChatwootInboxId: z.number().optional().meta({ description: 'Latest connected Chatwoot inbox ID' }),
     apiKeyId: z.string().meta({ description: 'API key ID for authentication' }),
     assistantRole: AssistantRoleSchema.optional().meta({ description: 'Assistant role' }),
-    assistantId: z.string().optional().meta({ description: 'Assistant ID' }),
+    businessEntityId: z.string().optional().meta({ description: 'Business entity ID (when role=SALES)' }),
+    environmentName: z.string().optional().meta({ description: 'Code-base environment name (when role=SALES)' }),
     managementUrl: z.string().optional().meta({ description: 'Management URL' }),
     messengerUrl: z.string().optional().meta({ description: 'Messenger URL' }),
     createdAt: z.date().meta({ description: 'Creation date', format: 'date-time' }),
@@ -150,7 +153,8 @@ export const UpdateExternalChatwootInboxBridgeSchema = z.object({
     chatwootAccountId: z.number().optional().meta({ description: 'Chatwoot account ID' }),
     apiKeyId: z.string().optional().meta({ description: 'API key ID for authentication' }),
     assistantRole: AssistantRoleSchema.optional().meta({ description: 'Assistant role' }),
-    assistantId: z.string().optional().meta({ description: 'Assistant ID' }),
+    businessEntityId: z.string().optional().meta({ description: 'Business entity ID (when role=SALES)' }),
+    environmentName: z.string().optional().meta({ description: 'Code-base environment name (when role=SALES)' }),
     managementUrl: z.string().optional().meta({ description: 'Management URL' }),
     messengerUrl: z.string().optional().meta({ description: 'Messenger URL' }),
 }).meta({ ref: 'UpdateExternalChatwootInboxBridge' });
@@ -228,7 +232,8 @@ export const InboxAgentBotInfoSchema = z.object({
  */
 export const ReassignChatwootInboxBridgeSchema = z.object({
     assistantRole: AssistantRoleSchema.meta({ description: 'Assistant role' }),
-    assistantId: z.string().meta({ description: 'Assistant ID to reassign the bot to' }),
+    businessEntityId: z.string().meta({ description: 'Business entity ID to reassign the bot to' }),
+    environmentName: z.string().meta({ description: 'Code-base environment name' }),
 }).meta({ ref: 'ReassignChatwootInboxBridge' });
 
 /**
@@ -252,7 +257,6 @@ export const GeneratedIdSchema = z.object({
 export const BaseInboxBridgeSchema = z.object({
     _id: z.string().meta({ description: 'Inbox Bridge ID' }),
     name: z.string().meta({ description: 'Inbox bridge name' }),
-    assistantId: z.string().optional().meta({ description: 'Assistant ID' }),
     type: InboxBridgeTypeSchema.meta({ description: 'Inbox bridge type' }),
     isActive: z.boolean().optional().meta({ description: 'Whether the inbox bridge is active' }),
     apiKeyId: z.string().optional().meta({ description: 'API key ID' }),

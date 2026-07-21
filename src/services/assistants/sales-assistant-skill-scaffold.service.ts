@@ -147,14 +147,14 @@ const SALES_ASSISTANT_INDUSTRY_ROUTER_SKILLS: Partial<Record<Industry, SalesAssi
 };
 
 @injectable()
-export class SalesAssistantSkillScaffoldService {
+export class SkillScaffoldService {
   constructor(private codeBaseStorage: BusinessCodeBaseStorageService) {}
 
   async scaffoldStarterSkills(config: SalesAssistantSkillScaffoldConfig): Promise<void> {
     logger.info('Scaffolding starter skills for industry={industry}', { industry: config.industry });
 
     const head = await this.codeBaseStorage.ensureSeeded(config.tenantId, config.businessEntityId);
-    const nextGenId = head.environments.next.currentGenerationId;
+    const nextGenId = head.environments[BusinessCodeBaseEnvironmentName.NEXT].currentGenerationId;
 
     const stagingAreaId = await this.codeBaseStorage.openStagingArea(
       config.tenantId,
@@ -227,7 +227,7 @@ export class SalesAssistantSkillScaffoldService {
       throw new Error('Code base head disappeared during scaffolding');
     }
 
-    const liveGenId = freshHead.environments.live.currentGenerationId;
+    const liveGenId = freshHead.environments[BusinessCodeBaseEnvironmentName.LIVE].currentGenerationId;
     const liveSwapped = await this.codeBaseStorage.swapGenerationPointer(
       config.tenantId,
       config.businessEntityId,

@@ -2,11 +2,12 @@ import { injectable } from 'tsyringe';
 import { getLogger } from '@logtape/logtape';
 import { ObjectId } from 'mongodb';
 import { SendingMessageMode } from '../../../schemas/enums.schema.js';
-import { SalesAssistantConversationStateService } from '../sales-assistant-conversation-state.service.js';
+import { ConversationStateService } from '../sales-assistant-conversation-state.service.js';
 import { BusinessStorage } from '../../../storage/businesses/business-storage.js';
 import { IChatAdapter } from '../inbox-adapters/chat-adapter.interface.js';
 import { ISkilledAgentRunContext } from '../../../ai-agents/chat-reply-deepagent/sales-skills/sales-skill-channel-contexts.interfaces.js';
-import { SalesBusinessAssistant } from '../../../schemas/assistants/sales-assistants.schema.js';
+import { BusinessEntityDoc } from '../../../collections/businesses.collections.js';
+import { SalesAssistantQuickConfigDoc } from '../../../collections/assistants.collections.js';
 import { UnifiedConversationId } from '../../../schemas/common.schema.js';
 
 /**
@@ -20,14 +21,15 @@ export class AttachmentSendingService {
 
   constructor(
     private readonly businessStorage: BusinessStorage,
-    private readonly conversationStateService: SalesAssistantConversationStateService,
+    private readonly conversationStateService: ConversationStateService,
   ) {}
 
   async sendAttachments(
     adapter: IChatAdapter,
     conversationId: UnifiedConversationId,
     attachmentFileIds: string[],
-    assistant: SalesBusinessAssistant,
+    businessEntity: BusinessEntityDoc,
+    salesAssistantQuickConfig: SalesAssistantQuickConfigDoc,
     context: ISkilledAgentRunContext,
     tenantId: ObjectId,
   ): Promise<void> {
@@ -38,7 +40,7 @@ export class AttachmentSendingService {
       effectiveSendingMode = channelContext.conversation.aiReplyAssistantAssignment.sendingMessageMode;
     }
 
-    const isSilentMode = (effectiveSendingMode || assistant.quickConfig?.sendingMessageMode) === SendingMessageMode.SILENT;
+    const isSilentMode = (effectiveSendingMode || salesAssistantQuickConfig?.sendingMessageMode) === SendingMessageMode.SILENT;
 
     if (isSilentMode) {
       this.logger.debug('Silent mode: Not sending attachments');

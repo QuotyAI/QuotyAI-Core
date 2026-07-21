@@ -111,7 +111,6 @@ export interface BaseSalesAssistantBuilderBroadcastEvent {
   type: BroadcastSalesAssistantBuilderEventType;
   tenantId: ObjectId;
   businessEntityId: ObjectId;
-  assistantId?: ObjectId;
   timestamp: Date;
 }
 
@@ -123,7 +122,6 @@ export interface BuildStartedBroadcastEvent extends BaseSalesAssistantBuilderBro
 
 export interface BuildCompletedBroadcastEvent extends BaseSalesAssistantBuilderBroadcastEvent {
   type: BroadcastSalesAssistantBuilderEventType.BUILD_COMPLETED;
-  assistantId: ObjectId;
 }
 
 export interface BuildFailedBroadcastEvent extends BaseSalesAssistantBuilderBroadcastEvent {
@@ -133,7 +131,6 @@ export interface BuildFailedBroadcastEvent extends BaseSalesAssistantBuilderBroa
 
 export interface BuildSavedBroadcastEvent extends BaseSalesAssistantBuilderBroadcastEvent {
   type: BroadcastSalesAssistantBuilderEventType.BUILD_SAVED;
-  assistantId: ObjectId;
 }
 
 export interface SchemaGenerationStartedBroadcastEvent
@@ -220,18 +217,15 @@ export interface ISalesAssistantBuilderBroadcastingService {
   broadcastBuildCompleted(
     tenantId: ObjectId,
     businessEntityId: ObjectId,
-    assistantId: ObjectId,
   ): void;
   broadcastBuildFailed(
     tenantId: ObjectId,
     businessEntityId: ObjectId,
     error: string,
-    assistantId?: ObjectId,
   ): void;
   broadcastBuildSaved(
     tenantId: ObjectId,
     businessEntityId: ObjectId,
-    assistantId: ObjectId,
   ): void;
   broadcastSchemaGenerationStarted(
     tenantId: ObjectId,
@@ -302,18 +296,15 @@ export class NoopSalesAssistantBuilderBroadcastingService
   broadcastBuildCompleted(
     _tenantId: ObjectId,
     _businessEntityId: ObjectId,
-    _assistantId: ObjectId,
   ): void {}
   broadcastBuildFailed(
     _tenantId: ObjectId,
     _businessEntityId: ObjectId,
     _error: string,
-    _assistantId?: ObjectId,
   ): void {}
   broadcastBuildSaved(
     _tenantId: ObjectId,
     _businessEntityId: ObjectId,
-    _assistantId: ObjectId,
   ): void {}
   broadcastSchemaGenerationStarted(
     _tenantId: ObjectId,

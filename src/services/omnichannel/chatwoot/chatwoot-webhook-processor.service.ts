@@ -3,10 +3,9 @@ import { getLogger } from '@logtape/logtape';
 import { ChatwootWebhookPayload } from '../../../chatwoot/chatwoot-webhook.dto.js';
 import { ExternalChatwootInboxBridge } from '../../../schemas/omnichannel/chatwoot.schema.js';
 import { AssistantRole as AssistantRoleEnum } from '../../../schemas/enums.schema.js';
-import { InboxBridgeType } from '../../../schemas/enums.schema.js';
-import { ManagementBusinessAssistantChatbot } from '../../assistants/management-assistant.chatbot.js';
+import { InboxBridgeType, BusinessCodeBaseEnvironmentName } from '../../../schemas/enums.schema.js';
 import { TenantStorage } from '../../../storage/tenant-storage.js';
-import { UnifiedSalesAssistantChatbotService } from '../../assistants/unified-sales-assistant-chatbot.service.js';
+import { UnifiedChatbotService } from '../../assistants/unified-sales-assistant-chatbot.service.js';
 import { ChatwootChannelInput, ChatwootAttachment } from '../../assistants/inbox-adapters/channel-inputs.js';
 import { ConversationTaskQueueService } from '../shared/conversation-task-queue.service.js';
 import { ObjectId } from 'mongodb';
@@ -20,8 +19,7 @@ export class ChatwootWebhookProcessorService {
 
   constructor(
     private readonly tenantStorage: TenantStorage,
-    private readonly accountantAssistantChatbot: ManagementBusinessAssistantChatbot,
-    private readonly unifiedChatbotService: UnifiedSalesAssistantChatbotService,
+    private readonly unifiedChatbotService: UnifiedChatbotService,
     private readonly chatbotQueueService: ConversationTaskQueueService
   ) {
     this.logger.info('ChatwootCallbacksService initialized');
@@ -129,16 +127,14 @@ export class ChatwootWebhookProcessorService {
     }
 
     try {
-      if (chatwootInboxBridge?.assistantId && chatwootInboxBridge?.assistantRole) {
+      if (chatwootInboxBridge?.businessEntityId && chatwootInboxBridge?.assistantRole) {
         const conversationId = payload.conversation.id;
         const conversationKey = `${tenantId}:${conversationId}`;
 
         await this.chatbotQueueService.enqueue(conversationKey, async (context) => {
           this.logger.debug(`ChatwootCallbackService => ${chatwootInboxBridge.assistantRole} assistant: ${tenantId}, content: ${payload.content || 'attachment'}`);
 
-          if (chatwootInboxBridge.assistantRole === AssistantRole.MANAGEMENT) {
-            await this.accountantAssistantChatbot.handleChatwootMessage(tenantId, payload, chatwootInboxBridge, context);
-          } else if (chatwootInboxBridge.assistantRole === AssistantRole.SALES && chatwootInboxBridge.assistantId) {
+          if (chatwootInboxBridge.assistantRole === AssistantRole.SALES && chatwootInboxBridge.businessEntityId) {
             // Use processIncomingMessage for UnifiedChatbotService (Sales assistant)
             // Build channel input for Chatwoot
             // Map Chatwoot attachments to the expected format
@@ -162,7 +158,8 @@ export class ChatwootWebhookProcessorService {
             await this.unifiedChatbotService.processIncomingMessage(
               InboxBridgeType.CHATWOOT,
               tenantId,
-              new ObjectId(chatwootInboxBridge.assistantId),
+              new ObjectId(chatwootInboxBridge.businessEntityId),
+              chatwootInboxBridge.environmentName || BusinessCodeBaseEnvironmentName.LIVE,
               input,
               context.signal || new AbortController().signal
             );
@@ -171,7 +168,7 @@ export class ChatwootWebhookProcessorService {
           }
         });
       } else {
-        this.logger.warn(`No assistantId or assistantRole linked to Chatwoot inbox: ${chatwootInboxBridge._id}`);
+        this.logger.warn(`No businessEntityId or assistantRole linked to Chatwoot inbox: ${chatwootInboxBridge._id}`);
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);

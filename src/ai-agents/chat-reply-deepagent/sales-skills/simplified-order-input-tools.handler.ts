@@ -3,7 +3,7 @@ import { getLogger } from '@logtape/logtape';
 import { ObjectId } from 'mongodb';
 import { ISkilledAgentRunContext } from './sales-skill-channel-contexts.interfaces.js';
 import { AiOrderInputExtractionFromDialogAgentService } from '../ai-agents-in-tools/ai-order-input-extraction-from-dialog.agent.js';
-import { SalesAssistantSkillsService } from '../../../services/assistants/sales-assistant-skills.service.js';
+import { SkillsService } from '../../../services/assistants/sales-assistant-skills.service.js';
 import { LOCKED_SKILL_NAMES, SkillNodeLoader, SalesAssistantLockedSkillResource } from '../../../schemas/enums.schema.js';
 import { StructuredTool, tool } from 'langchain';
 import { llm } from '@livekit/agents';
@@ -21,7 +21,7 @@ export class SimplifiedOrderInputToolsHandler {
 
     constructor(
         private readonly orderExtractionService: AiOrderInputExtractionFromDialogAgentService,
-        private readonly domainService: SalesAssistantSkillsService,
+        private readonly domainService: SkillsService,
     ) { }
 
     /**
@@ -31,7 +31,7 @@ export class SimplifiedOrderInputToolsHandler {
         if (!context.extractedOrderInputForToolUse || !useCache) {
             const orderJsonSchema = await this.getOrderJsonSchemaFromSkill(
                 context.tenantId,
-                context.assistant.businessEntityId,
+                context.businessEntity._id,
             );
             if (orderJsonSchema) {
                 context.extractedOrderInputForToolUse = await this.orderExtractionService.extractOrderInputForAiAgentTools(

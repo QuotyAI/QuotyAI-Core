@@ -1,5 +1,5 @@
 import { ISkilledAgentRunContext } from '../../../ai-agents/chat-reply-deepagent/sales-skills/sales-skill-channel-contexts.interfaces.js';
-import { SalesBusinessAssistant } from '../../../schemas/assistants/sales-assistants.schema.js';
+import { BusinessEntityDoc } from '../../../collections/businesses.collections.js';
 import { LlmConversationHistoryMessage, UnifiedConversationId } from '../../../schemas/common.schema.js';
 import { ObjectId } from 'mongodb';
 
@@ -78,7 +78,8 @@ export interface IVoiceAdapter {
    */
   buildChannelContext(
     tenantId: ObjectId,
-    assistant: SalesBusinessAssistant,
+    businessEntity: BusinessEntityDoc,
+    environmentName: string,
     input: VoiceChannelContextInput,
     abortSignal: AbortSignal
   ): Promise<VoiceChannelContextResult>;

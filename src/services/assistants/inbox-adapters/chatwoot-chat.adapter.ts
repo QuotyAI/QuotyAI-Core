@@ -11,9 +11,9 @@ import { UnifiedInboxChannelType } from '../../../schemas/enums.schema.js';
 import { OmnichannelMessageAttachmentsService } from '../../omnichannel/shared/omnichannel-message-attachments.service.js';
 import { BusinessStorage } from '../../../storage/businesses/business-storage.js';
 import { BusinessEntityAttachmentsService } from '../../businesses/business-entity-attachments.service.js';
-import { SalesAssistantConversationStateService } from '../sales-assistant-conversation-state.service.js';
+import { ConversationStateService } from '../sales-assistant-conversation-state.service.js';
 import { ChatwootConversationIdSchema, LlmConversationHistoryMessage, UnifiedConversationId } from '../../../schemas/common.schema.js';
-import { SalesBusinessAssistant } from '../../../schemas/assistants/sales-assistants.schema.js';
+import { BusinessEntityDoc } from '../../../collections/businesses.collections.js';
 import { UnifiedNativeInboxConversationService } from '../../omnichannel/unified-native-inbox-conversation.service.js';
 import { ConversationStorage } from '../../../storage/omnichannel/conversation-storage.js';
 import { ObjectId } from 'mongodb';
@@ -36,7 +36,7 @@ export class ChatwootChatAdapter extends BaseNativeInboxChatAdapter {
     omnichannelMessageAttachmentsService: OmnichannelMessageAttachmentsService,
     businessEntityAttachmentsService: BusinessEntityAttachmentsService,
     businessStorage: BusinessStorage,
-    conversationStateManager: SalesAssistantConversationStateService,
+    conversationStateManager: ConversationStateService,
     unifiedConversationService: UnifiedNativeInboxConversationService,
     conversationStorage: ConversationStorage,
   ) {
@@ -61,7 +61,8 @@ export class ChatwootChatAdapter extends BaseNativeInboxChatAdapter {
 
   async buildSkilledAgentRunContext(
     tenantId: ObjectId,
-    assistant: SalesBusinessAssistant,
+    businessEntity: BusinessEntityDoc,
+    environmentName: string,
     input: ChannelInput,
     llmConfig: LangchainInitModelConfigDoc,
     abortSignal: AbortSignal,
@@ -76,7 +77,8 @@ export class ChatwootChatAdapter extends BaseNativeInboxChatAdapter {
 
     const baseContext = await this.createRunContextWithCommonFields(
       tenantId,
-      assistant,
+      businessEntity,
+      environmentName,
       conversationHistory,
       llmConfig,
       abortSignal,

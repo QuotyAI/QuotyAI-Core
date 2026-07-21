@@ -2,7 +2,7 @@ import { injectable } from 'tsyringe';
 import { getLogger } from '@logtape/logtape';
 import { ObjectId } from 'mongodb';
 import { LangchainChatSkilledSalesAgentService, CustomerAssistantResponse } from '../../../ai-agents/chat-reply-deepagent/ai-langchain-chat-skilled-sales.agent.js';
-import { SalesAssistantPipelineRunRecorderService } from '../../observability/sales-assistant-pipeline-run-recorder.service.js';
+import { PipelineRunRecorderService } from '../../observability/sales-assistant-pipeline-run-recorder.service.js';
 import { ISkilledAgentRunContext } from '../../../ai-agents/chat-reply-deepagent/sales-skills/sales-skill-channel-contexts.interfaces.js';
 import { LangchainInitModelConfigDoc } from '../../../collections/byok.collections.js';
 
@@ -16,7 +16,7 @@ export class AgentExecutionService {
 
   constructor(
     private readonly langchainChatSkilledSalesAgentService: LangchainChatSkilledSalesAgentService,
-    private readonly runRecorder: SalesAssistantPipelineRunRecorderService,
+    private readonly runRecorder: PipelineRunRecorderService,
   ) {}
 
   async execute(

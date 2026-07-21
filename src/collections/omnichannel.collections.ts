@@ -1,5 +1,5 @@
 import { ObjectId } from 'mongodb';
-import { VoiceProvider, VoiceLanguage, NativeInboxStatus, VoiceCallDirection, VoiceCallStatus, HandoverReason, HandoverUrgency, NativeInboxChannelType, MessageDirection, MessageStatusEnum, SenderTypeEnum, InternalMessageType, NativeInboxContactSource, AssistantRole, AssistantSelectorStrategy, SendingMessageMode, UnifiedInboxChannelTypeEnum, ImageQuality, TextDensity, ImageOrientation, ImageOcrKeyInformationCategory, ImageOcrVisualElementType } from '../schemas/enums.schema';
+import { VoiceProvider, VoiceLanguage, NativeInboxStatus, VoiceCallDirection, VoiceCallStatus, HandoverReason, HandoverUrgency, NativeInboxChannelType, MessageDirection, MessageStatusEnum, SenderTypeEnum, InternalMessageType, NativeInboxContactSource, AssistantRole, SendingMessageMode, UnifiedInboxChannelTypeEnum, ImageQuality, TextDensity, ImageOrientation, ImageOcrKeyInformationCategory, ImageOcrVisualElementType } from '../schemas/enums.schema';
 import { NativeInboxMessageMetadata } from '../schemas/omnichannel/native-inbox-common.schema';
 import { ImageOcrDocumentTypeTag } from '../schemas/common.schema';
 import { TelegramWebhookMessage } from '../schemas/omnichannel/telegram.schema';
@@ -31,7 +31,7 @@ export interface VoiceInboxDoc {
   name: string;
   status: NativeInboxStatus;
   voiceSettings?: VoiceSettingsDoc;
-  assistantId?: ObjectId;
+  businessEntityId?: ObjectId;
   agentName?: string;
   createdAt: Date;
   updatedAt?: Date;
@@ -49,7 +49,7 @@ export interface VoiceInboxSessionDoc {
   participants?: CallParticipantDoc[];
   conversationId?: ObjectId;
   contactId?: ObjectId;
-  assistantId?: ObjectId;
+  businessEntityId?: ObjectId;
   startedAt: Date;
   answeredAt?: Date;
   endedAt?: Date;
@@ -76,7 +76,7 @@ export interface LivekitJobMetadata {
   voiceSessionId: string;
   tenantId: ObjectId;
   businessEntityId: ObjectId;
-  salesAssistantId: ObjectId;
+  environmentName: string;
 }
 export type CreateVoiceSessionInput = Omit<VoiceInboxSessionDoc, '_id'>;
 export type CreateVoiceInboxInput = Omit<VoiceInboxDoc, '_id' | 'createdAt' | 'updatedAt' | 'deletedAt'>;
@@ -286,10 +286,9 @@ export interface NativeInboxContactDoc {
 }
 
 export interface ConversationAiAssignmentDoc {
-  assistantSelectorStrategy: AssistantSelectorStrategy;
-  assistantId?: ObjectId;
-  assistantRole: AssistantRole;
   businessEntityId: ObjectId;
+  environmentName: string;
+  assistantRole: AssistantRole;
   sendingMessageMode: SendingMessageMode;
   handover?: HandoverDataDoc;
 }
@@ -467,7 +466,9 @@ export interface ChatwootInboxBridgeDoc {
 
   assistantRole?: AssistantRole; // Role of the assistant (sales or accountant)
 
-  assistantId?: ObjectId; // Reference to Chatbot for message handling
+  businessEntityId?: ObjectId; // Reference to BusinessEntity (when role=SALES)
+
+  environmentName?: string; // Code-base environment to load skills/config from (when role=SALES)
 
   managementUrl?: string; // URL to manage the bot in Chatwoot
 

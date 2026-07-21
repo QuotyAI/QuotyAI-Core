@@ -58,6 +58,37 @@ export interface GradeCascadeResult {
   explanation: string;
 }
 
+export interface UpdateKbParams {
+  filePath: string;
+  mode: 'edit' | 'write';
+  oldString?: string;
+  newString?: string;
+  replaceAll?: boolean;
+  content?: string;
+  changeType?: 'major' | 'minor' | 'patch';
+  dependencies?: Record<string, string>;
+}
+
+export interface UpdateKbResult {
+  fileUpdated: boolean;
+  filePath: string;
+  skillName: string;
+  version: string;
+  changeType: 'major' | 'minor' | 'patch';
+  staleSkills: string[];
+  dirtySkills: string[];
+  nextStep: string;
+}
+
+/** @deprecated Use UpdateKbParams */
+export type UpdateSkillParams = UpdateKbParams & {
+  skillName?: string;
+  version?: string;
+};
+
+/** @deprecated Use UpdateKbResult */
+export type UpdateSkillResult = Pick<UpdateKbResult, 'fileUpdated' | 'version' | 'staleSkills'>;
+
 export interface CodeGenerationServices {
   offeringsSchema: AiOfferingsJsonSchemaGenerationAgentService;
   orderSchema: AiOrderJsonSchemaGenerationAgentService;

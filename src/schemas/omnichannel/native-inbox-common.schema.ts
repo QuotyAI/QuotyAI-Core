@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { AssistantRoleSchema, AssistantSelectorStrategySchema, AssistantSelectorStrategy, ConversationReplyActor, ConversationReplyActorSchema, InboxStatusSchema, InternalMessageTypeSchema, MessageDirectionSchema, MessageStatusSchema, NativeInboxChannelType, NativeInboxChannelTypeSchema, SenderTypeSchema, SendingMessageModeSchema, SortOrderSchema, UnifiedInboxChannelTypeSchema, NativeInboxAttachmentTypeSchema, ParseModeSchema } from '../enums.schema';
+import { AssistantRoleSchema, ConversationReplyActor, ConversationReplyActorSchema, InboxStatusSchema, InternalMessageTypeSchema, MessageDirectionSchema, MessageStatusSchema, NativeInboxChannelType, NativeInboxChannelTypeSchema, SenderTypeSchema, SendingMessageModeSchema, SortOrderSchema, UnifiedInboxChannelTypeSchema, NativeInboxAttachmentTypeSchema, ParseModeSchema } from '../enums.schema';
 import { MongoDbIdParamSchema, createMongoDbIdSchema, UnifiedConversationIdSchema, ImageOcrResultSchema } from '../common.schema';
 import { BaseInboxBridgeSchema } from './chatwoot.schema';
 import { ObjectId } from 'mongodb';
@@ -206,33 +206,24 @@ export const HandoverDataSchema = z.object({
 }).meta({ ref: 'HandoverData' });
 
 export const ConversationAiAssignmentSchema = z.object({
-    assistantSelectorStrategy: AssistantSelectorStrategySchema.meta({ description: 'Assignment mode' }),
-    assistantId: createMongoDbIdSchema('ConversationAiAssignment.assistantId').optional().meta({ description: 'Assistant ID (required when mode=fixed_assistant)' }),
+    businessEntityId: createMongoDbIdSchema('ConversationAiAssignment.businessEntityId').meta({ description: 'Business Entity ID' }),
+    environmentName: z.string().meta({ description: 'Code-base environment to load skills/config from' }),
     assistantRole: AssistantRoleSchema,
-    businessEntityId: createMongoDbIdSchema('ConversationAiAssignment.businessEntityId').meta({ description: 'Business Entity ID (required when mode=dynamic_latest)' }),
     sendingMessageMode: SendingMessageModeSchema,
     handover: HandoverDataSchema.optional(),
 }).meta({ ref: 'ConversationAiAssignment' });
 export type ConversationAiAssignment = z.infer<typeof ConversationAiAssignmentSchema>;
 
 export function parseConversationReplyActor(assignment: ConversationAiAssignment | undefined): ConversationReplyActor {
-    const isFixedAi = !!(
+    const isAi = !!(
         assignment &&
-        assignment.assistantSelectorStrategy !== AssistantSelectorStrategy.DYNAMIC_LATEST &&
-        assignment.assistantId &&
-        assignment.assistantRole &&
-        !assignment.handover
-    );
-
-    const isDynamicAi = !!(
-        assignment &&
-        assignment.assistantSelectorStrategy === AssistantSelectorStrategy.DYNAMIC_LATEST &&
         assignment.businessEntityId &&
+        assignment.environmentName &&
         assignment.assistantRole &&
         !assignment.handover
     );
 
-    return (isFixedAi || isDynamicAi) ? ConversationReplyActor.AI : ConversationReplyActor.HUMAN;
+    return isAi ? ConversationReplyActor.AI : ConversationReplyActor.HUMAN;
 };
 
 export const BaseInboxResultSchema = z.object({
@@ -350,14 +341,3 @@ export const OutgoingMessageContentSchema = z.object({
     disableWebPagePreview: z.boolean().optional().meta({ description: 'Disable web page preview in message' }),
 }).strip().meta({ ref: 'OutgoingMessageContent' });
 export type OutgoingMessageContent = z.infer<typeof OutgoingMessageContentSchema>;
-
-/**
- * Assistant Inboxes Response schema
- * Returns all inboxes (bridges and native) assigned to an assistant
- */
-export const AssistantInboxesResponseSchema = z.object({
-    assistantId: z.string().meta({ description: 'Assistant ID' }),
-    bridgeInboxes: z.array(BaseInboxBridgeSchema).meta({ description: 'Bridge (Chatwoot) inboxes assigned to this assistant' }),
-    nativeInboxes: z.array(BaseInboxResultSchema).meta({ description: 'Native inboxes assigned to this assistant' }),
-}).strip().meta({ ref: 'AssistantInboxesResponse' });
-export type AssistantInboxesResponse = z.infer<typeof AssistantInboxesResponseSchema>;

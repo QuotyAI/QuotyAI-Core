@@ -14,10 +14,10 @@ import { BusinessCodeBaseStorageService } from '../../storage/codebase/business-
 const DEFAULT_ENVIRONMENT = BusinessCodeBaseEnvironmentName.LIVE;
 
 @injectable()
-export class SalesAssistantSkillsService {
+export class SkillsService {
   constructor(private readonly codeBaseStorage: BusinessCodeBaseStorageService) {}
 
-  private resolveGenerationId(head: BusinessCodeBaseHeadDoc, environment: BusinessCodeBaseEnvironmentName): ObjectId | null {
+  private resolveGenerationId(head: BusinessCodeBaseHeadDoc, environment: string): ObjectId | null {
     const env = head.environments[environment];
     return env?.currentGenerationId ?? null;
   }
@@ -26,7 +26,7 @@ export class SalesAssistantSkillsService {
     tenantId: ObjectId,
     businessEntityId: ObjectId,
     lockedBy: SkillNodeLoader,
-    environment = DEFAULT_ENVIRONMENT,
+    environment: string = DEFAULT_ENVIRONMENT,
   ): Promise<SalesAssistantLoadedSkill[]> {
     const head = await this.codeBaseStorage.getCodeBaseHead(tenantId, businessEntityId);
     if (!head) return [];
@@ -63,7 +63,7 @@ export class SalesAssistantSkillsService {
   async loadAllSkills(
     tenantId: ObjectId,
     businessEntityId: ObjectId,
-    environment = DEFAULT_ENVIRONMENT,
+    environment: string = DEFAULT_ENVIRONMENT,
   ): Promise<SalesAssistantLoadedSkill[]> {
     const head = await this.codeBaseStorage.getCodeBaseHead(tenantId, businessEntityId);
     if (!head) return [];
@@ -112,7 +112,7 @@ export class SalesAssistantSkillsService {
     businessEntityId: ObjectId,
     skillDirName: string,
     filePath: string,
-    environment = DEFAULT_ENVIRONMENT,
+    environment: string = DEFAULT_ENVIRONMENT,
   ): Promise<string | undefined> {
     const head = await this.codeBaseStorage.getCodeBaseHead(tenantId, businessEntityId);
     if (!head) return undefined;
@@ -128,7 +128,7 @@ export class SalesAssistantSkillsService {
     tenantId: ObjectId,
     businessEntityId: ObjectId,
     skillName: string,
-    environment = DEFAULT_ENVIRONMENT,
+    environment: string = DEFAULT_ENVIRONMENT,
   ): Promise<{ name: string; lockedBy?: string } | null> {
     const head = await this.codeBaseStorage.getCodeBaseHead(tenantId, businessEntityId);
     if (!head) return null;
@@ -153,7 +153,7 @@ export class SalesAssistantSkillsService {
     businessEntityId: ObjectId,
     skillDirName: string,
     filePath: string,
-    environment = DEFAULT_ENVIRONMENT,
+    environment: string = DEFAULT_ENVIRONMENT,
   ): Promise<boolean> {
     const content = await this.findSkillFileContent(tenantId, businessEntityId, skillDirName, filePath, environment);
     return content !== undefined;

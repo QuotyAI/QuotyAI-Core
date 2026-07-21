@@ -172,7 +172,7 @@ function createSteps(): SimulationStep[] {
   push(after(7), messageFinish(NS_ROOT));
 
   // 8. Write offerings reference
-  push(after(4), toolStarted(TC_PROMOTE, 'write_skill_file', { filePath: '/offerings/reference.md' }, NS_ROOT));
+  push(after(4), toolStarted(TC_PROMOTE, 'update_kb', { filePath: '/offerings/reference.md', changeType: 'minor' }, NS_ROOT));
   push(after(40), toolFinished(TC_PROMOTE, { success: true, summary: 'Added Deep Clean to production offerings reference' }, NS_ROOT));
 
   // 9. Update todos — reference done, schema in progress

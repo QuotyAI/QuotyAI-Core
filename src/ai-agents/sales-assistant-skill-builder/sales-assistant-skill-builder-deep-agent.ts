@@ -1,46 +1,49 @@
 /**
- * Agent module — main agent with code interpreter, versioning tools, shared types.
+ * Skill builder deep agent — main KB editor + skill-code-generator subagent.
  */
-import { createDeepAgent } from 'deepagents';
+import { createDeepAgent, registerHarnessProfile } from 'deepagents';
 import { initChatModel } from 'langchain/chat_models/universal';
-import { createCodeInterpreterMiddleware } from '@langchain/quickjs';
 import { getLogger } from '@logtape/logtape';
 import { AllowedDecision, DeepAgentRunMode } from '../../schemas/enums.schema.js';
 import { buildSkillFrontmatterMap, buildFileTreeString } from './utils.js';
-import { buildSystemPrompt } from './system-prompt.js';
-import { buildSkillFileReadTool, buildSkillFileWriteTool, buildSkillFileEditTool } from './tools/file-tools.js';
-import { buildVersioningTools } from './tools/versioning-tools.js';
-import { buildCodeGenerationTools } from './tools/code-gen-tools.js';
+import { buildMainSystemPrompt } from './prompts/main-system-prompt.js';
+import { buildSkillFileReadTool, buildUpdateKbTool } from './tools/kb-tools.js';
+import { buildMainVersioningTools } from './tools/versioning-tools.js';
+import { buildSkillCodeGeneratorSubAgent } from './subagents/skill-code-generator.js';
 
-export type { SalesAssistantSkillBuilderBuildAgentParams, CodeGenerationServices } from './types.js';
+import type {
+  SalesAssistantSkillBuilderBuildAgentParams,
+  CodeGenerationServices,
+} from './types.js';
+export type { SalesAssistantSkillBuilderBuildAgentParams, CodeGenerationServices };
 
 const logger = getLogger(['skill-builder-deep-agent']);
 
-const PTC_TOOL_NAMES = [
-  'read_skill_file', 'write_skill_file', 'edit_skill_file',
-  'generate_offerings_schema', 'generate_order_schema', 'generate_pricing_formula',
-  'generate_scheduling_function', 'generate_validation_function',
-  'generate_router_function', 'generate_callback_function',
-  'generate_condition_function', 'generate_instruction_tool',
-  'update_skill_version', 'detect_stale_skills', 'validate_commit',
-  'get_skill_status', 'mark_skills_clean', 'commit_changes', 'grade_cascade', 'ask_user',
-];
+/**
+ * Disable Deep Agents' auto general-purpose subagent for this model/provider.
+ * createDeepAgent is only used by the skill builder in this monorepo; GP would
+ * share main tools and compete with skill-code-generator for task routing.
+ */
+function disableGeneralPurposeSubagent(provider: string, model: string): void {
+  const profile = { generalPurposeSubagent: { enabled: false as const } };
+  const providerKey = String(provider || '').trim();
+  const modelKey = String(model || '').trim();
+  if (providerKey) {
+    registerHarnessProfile(providerKey, profile);
+  }
+  if (modelKey.includes(':')) {
+    registerHarnessProfile(modelKey, profile);
+  } else if (providerKey && modelKey) {
+    registerHarnessProfile(`${providerKey}:${modelKey}`, profile);
+  }
+}
 
-const CODE_INTERPRETER_SYSTEM_PROMPT = `You are a code interpreter for skill code generation.
-
-GOAL: Keep regenerating code until grade_cascade returns { result: "satisfied" }.
-
-When regenerating skills:
-1. Always follow dependency order: offerings → order-schema → pricing/scheduling/validation
-2. After regenerating each skill, mark it clean with mark_skills_clean
-3. After regenerating all stale skills, call grade_cascade
-4. If grade_cascade returns "needs_revision", check per-criterion gaps and continue regenerating
-5. NEVER stop mid-cascade — keep going until grade_cascade returns "satisfied"
-
-Use get_skill_status to check current state at any time.`;
-
-export async function buildSalesAssistantSkillBuilderDeepAgent(p: import('./types.js').SalesAssistantSkillBuilderBuildAgentParams) {
+export async function buildSalesAssistantSkillBuilderDeepAgent(
+  p: SalesAssistantSkillBuilderBuildAgentParams,
+) {
   logger.info('Building skill builder agent', { mode: p.mode, model: p.llmConfig.model });
+
+  disableGeneralPurposeSubagent(String(p.llmConfig.provider), p.llmConfig.model);
 
   const model = await initChatModel(p.llmConfig.model, {
     ...p.llmConfig.additionalConfig,
@@ -52,47 +55,65 @@ export async function buildSalesAssistantSkillBuilderDeepAgent(p: import('./type
   const frontmatterMap = await buildSkillFrontmatterMap(p.backend, files ?? []);
   const fileTree = buildFileTreeString(files ?? [], frontmatterMap);
 
-  const systemPrompt = buildSystemPrompt({
+  const systemPrompt = buildMainSystemPrompt({
     supportedLanguageCodes: p.supportedLanguageCodes,
     primaryLanguageCode: p.defaultTargetLanguage,
     fileTree,
   });
 
+  // Main agent: knowledge docs only + status/commit/ask. No codegen tools, no CI.
   const readFileTool = buildSkillFileReadTool(p.backend);
-  const writeFileTool = buildSkillFileWriteTool(p.backend);
-  const editFileTool = buildSkillFileEditTool(p.backend);
-  const versioningTools = buildVersioningTools(p.skillMetadata, p.stagingAreaId, p.commitChanges);
-  const codeGenTools = buildCodeGenerationTools(
-    p.codeGenServices, p.llmConfig, p.businessEntityId, p.tenantId, p.businessEntity,
+  const updateKbTool = buildUpdateKbTool(p.backend, p.skillMetadata, p.stagingAreaId);
+  const mainVersioningTools = buildMainVersioningTools(
+    p.skillMetadata,
+    p.stagingAreaId,
+    p.commitChanges,
   );
 
-  const middleware = [
-    createCodeInterpreterMiddleware({
-      ptc: PTC_TOOL_NAMES,
-      systemPrompt: CODE_INTERPRETER_SYSTEM_PROMPT,
-    }),
-  ];
+  const skillCodeGenerator = buildSkillCodeGeneratorSubAgent({
+    backend: p.backend,
+    skillMetadata: p.skillMetadata,
+    stagingAreaId: p.stagingAreaId,
+    codeGenServices: p.codeGenServices,
+    llmConfig: p.llmConfig,
+    businessEntityId: p.businessEntityId,
+    tenantId: p.tenantId,
+    businessEntity: p.businessEntity,
+  });
 
-  const interruptOn = p.mode === DeepAgentRunMode.APPROVAL_REQUIRED
-    ? {
-        eval: { allowedDecisions: [AllowedDecision.APPROVE, AllowedDecision.REJECT] },
-        write_skill_file: { allowedDecisions: [AllowedDecision.APPROVE, AllowedDecision.EDIT, AllowedDecision.REJECT] },
-        edit_skill_file: { allowedDecisions: [AllowedDecision.APPROVE, AllowedDecision.EDIT, AllowedDecision.REJECT] },
-        commit_changes: { allowedDecisions: [AllowedDecision.APPROVE, AllowedDecision.REJECT] },
-      }
-    : undefined;
+  // commit_changes ALWAYS requires human approval.
+  // update_kb requires approval only in APPROVAL_REQUIRED mode.
+  const baseInterruptOn =
+    p.mode === DeepAgentRunMode.APPROVAL_REQUIRED
+      ? {
+          update_kb: {
+            allowedDecisions: [
+              AllowedDecision.APPROVE,
+              AllowedDecision.EDIT,
+              AllowedDecision.REJECT,
+            ],
+          },
+        }
+      : undefined;
+
+  const interruptOn = {
+    ...baseInterruptOn,
+    commit_changes: {
+      allowedDecisions: [AllowedDecision.APPROVE, AllowedDecision.REJECT],
+    },
+  };
 
   const agent = createDeepAgent({
-    model: model,
+    model,
     backend: p.backend,
     checkpointer: p.checkpointer,
     store: p.store,
     systemPrompt,
     interruptOn,
-    middleware,
-    tools: [readFileTool, writeFileTool, editFileTool, ...versioningTools, ...codeGenTools],
+    tools: [readFileTool, updateKbTool, ...mainVersioningTools],
+    subagents: [skillCodeGenerator],
   });
 
-  logger.info('Skill builder agent created');
+  logger.info('Skill builder agent created (main + skill-code-generator)');
   return agent;
 }

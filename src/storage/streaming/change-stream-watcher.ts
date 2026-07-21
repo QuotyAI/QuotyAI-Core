@@ -16,10 +16,9 @@ export class ChangeStreamWatcher {
     this.watchConversations();
     this.watchTelegramMessages();
     this.watchFacebookMessages();
-    this.watchAssistants();
     this.watchBusinessEntities();
     this.watchTenants();
-    this.logger.info('Change Stream watcher started for 6 collections');
+    this.logger.info('Change Stream watcher started for 5 collections');
   }
 
   stop() {
@@ -82,34 +81,6 @@ export class ChangeStreamWatcher {
           tenantId: doc.tenantId,
           channel: 'facebook',
         });
-      }
-    });
-  }
-
-  private watchAssistants() {
-    this.watch(this.db.salesAssistantsCollection, 'assistants', (change) => {
-      if (change.operationType === 'insert') {
-        const doc = change.fullDocument!;
-        eventBus.emit('assistant:created', {
-          salesAssistantId: doc._id,
-          tenantId: doc.tenantId,
-        });
-      } else if (change.operationType === 'update' || change.operationType === 'replace') {
-        const doc = (change as any).fullDocument;
-        if (doc) {
-          eventBus.emit('assistant:updated', {
-            salesAssistantId: doc._id,
-            tenantId: doc.tenantId,
-          });
-          // Detect activation/deactivation
-          if (change.operationType === 'update' && change.updateDescription?.updatedFields?.isActive !== undefined) {
-            const event = doc.isActive ? 'assistant:activated' : 'assistant:deactivated';
-            eventBus.emit(event, {
-              salesAssistantId: doc._id,
-              tenantId: doc.tenantId,
-            });
-          }
-        }
       }
     });
   }

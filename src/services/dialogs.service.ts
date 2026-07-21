@@ -75,7 +75,7 @@ export class DialogsService {
     try {
        // Get LLM configuration for the tenant
        const llmConfig = await this.llmConfigService.resolve({
-         processType: LLMProcessType.SALES_ASSISTANT,
+         processType: LLMProcessType.CHAT_AGENT,
          tenantId,
          context: {}
        });
@@ -217,7 +217,7 @@ export class DialogsService {
   async searchCuratedDialogExamplesSemanticallyWithScoreFusion(tenantId: ObjectId, query: string, filters: GetCuratedDialogsQuery): Promise<CuratedDialogExampleDoc[]> {
      try {
        const llmConfig = await this.llmConfigService.resolve({
-         processType: LLMProcessType.SALES_ASSISTANT,
+         processType: LLMProcessType.CHAT_AGENT,
          tenantId,
          context: {}
        });
@@ -372,7 +372,6 @@ export class DialogsService {
         _id: new ObjectId(),
         tenantId,
         businessEntityId: new ObjectId(dto.businessEntityId),
-        assistantId: dto.assistantId ? new ObjectId(dto.assistantId) : undefined,
         name: dto.name,
         description: dto.description,
         messages: dto.messages,
@@ -454,7 +453,6 @@ export class DialogsService {
       const filter: PlaygroundDialogFilter = {
         tenantId,
         businessEntityId: filters.businessEntityId,
-        assistantId: filters.assistantId,
         name: filters.name,
         sortBy: filters.sortBy,
         sortOrder: filters.sortOrder as 'asc' | 'desc' | undefined,

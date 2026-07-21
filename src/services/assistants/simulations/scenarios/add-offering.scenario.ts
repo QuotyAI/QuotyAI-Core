@@ -96,12 +96,12 @@ function createSteps(): SimulationStep[] {
   }, NS_ROOT));
 
   push(after(4), messageStart('ai', 'msg_orch_4', NS_ROOT));
-  push(after(7), contentBlockStart(0, { type: 'tool_call', id: TC_EDIT1, name: 'edit_skill_file', args: { filePath: '/offerings/reference.md', oldString: '### Commercial Cleaning', newString: '### Deep Clean\n- Category: Commercial\n- Price: $350\n- Duration: 3-4 hours\n- Description: Deep cleaning service for commercial spaces\n\n### Commercial Cleaning' } }, NS_ROOT));
-  push(after(7), contentBlockFinish(0, { type: 'tool_call', id: TC_EDIT1, name: 'edit_skill_file', args: { filePath: '/offerings/reference.md', oldString: '### Commercial Cleaning', newString: '### Deep Clean\n- Category: Commercial\n- Price: $350\n- Duration: 3-4 hours\n- Description: Deep cleaning service for commercial spaces\n\n### Commercial Cleaning' } }, NS_ROOT));
+  push(after(7), contentBlockStart(0, { type: 'tool_call', id: TC_EDIT1, name: 'update_kb', args: { filePath: '/offerings/reference.md', mode: 'edit', oldString: '### Commercial Cleaning', newString: '### Deep Clean\n- Category: Commercial\n- Price: $350\n- Duration: 3-4 hours\n- Description: Deep cleaning service for commercial spaces\n\n### Commercial Cleaning', changeType: 'minor' } }, NS_ROOT));
+  push(after(7), contentBlockFinish(0, { type: 'tool_call', id: TC_EDIT1, name: 'update_kb', args: { filePath: '/offerings/reference.md', mode: 'edit', oldString: '### Commercial Cleaning', newString: '### Deep Clean\n- Category: Commercial\n- Price: $350\n- Duration: 3-4 hours\n- Description: Deep cleaning service for commercial spaces\n\n### Commercial Cleaning', changeType: 'minor' } }, NS_ROOT));
   push(after(4), messageFinish(NS_ROOT));
 
-  push(after(4), toolStarted(TC_EDIT1, 'edit_skill_file', { filePath: '/offerings/reference.md' }, NS_ROOT));
-  push(after(25), toolFinished(TC_EDIT1, 'Updated /offerings/reference.md', NS_ROOT));
+  push(after(4), toolStarted(TC_EDIT1, 'update_kb', { filePath: '/offerings/reference.md', changeType: 'minor' }, NS_ROOT));
+  push(after(25), toolFinished(TC_EDIT1, JSON.stringify({ fileUpdated: true, filePath: '/offerings/reference.md', skillName: 'offerings', version: '1.1.0', changeType: 'minor', dirtySkills: ['offerings', 'order-schema', 'pricing-rules'] }), NS_ROOT));
 
   // ── 4. Main agent dispatches code generation subagent ────────────────
   push(after(7), valuesSnapshot({
@@ -133,7 +133,7 @@ function createSteps(): SimulationStep[] {
   push(after(4), contentBlockFinish(0, { type: 'text', text: 'Generating offerings schema with new Deep Clean offering...' }, NS_CODEGEN));
   push(after(7), messageFinish(NS_CODEGEN));
 
-  push(after(12), toolStarted(TC_WRITE1, 'write_skill_file', { filePath: '/offerings/schema/schema.json' }, NS_CODEGEN));
+  push(after(12), toolStarted(TC_WRITE1, 'write_resource', { filePath: '/offerings/schema/schema.json' }, NS_CODEGEN));
   push(after(25), toolFinished(TC_WRITE1, 'Written to /offerings/schema/schema.json', NS_CODEGEN));
 
   // Code gen: writes pricing formula
@@ -143,7 +143,7 @@ function createSteps(): SimulationStep[] {
   push(after(4), contentBlockFinish(0, { type: 'text', text: 'Generating pricing formula to include Deep Clean at $350...' }, NS_CODEGEN));
   push(after(7), messageFinish(NS_CODEGEN));
 
-  push(after(12), toolStarted(TC_WRITE2, 'write_skill_file', { filePath: '/pricing-rules/scripts/function.js' }, NS_CODEGEN));
+  push(after(12), toolStarted(TC_WRITE2, 'write_resource', { filePath: '/pricing-rules/scripts/function.js' }, NS_CODEGEN));
   push(after(25), toolFinished(TC_WRITE2, 'Written to /pricing-rules/scripts/function.js', NS_CODEGEN));
 
   // Code gen completes

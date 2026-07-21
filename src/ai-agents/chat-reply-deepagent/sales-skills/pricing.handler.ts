@@ -3,21 +3,22 @@ import { ObjectId } from 'mongodb';
 import { QuoteResult } from '../../../collections/common.collections.js';
 import { DynamicRunnerService } from '../../../services/dynamic-runner.service.js';
 import { ISkilledAgentRunContext } from './sales-skill-channel-contexts.interfaces.js';
-import { SalesAssistantSkillsService } from '../../../services/assistants/sales-assistant-skills.service.js';
+import { SkillsService } from '../../../services/assistants/sales-assistant-skills.service.js';
 import { LOCKED_SKILL_NAMES, SkillNodeLoader, SalesAssistantLockedSkillResource } from '../../../schemas/enums.schema.js';
 
 @injectable()
 export class PricingHandler {
     constructor(
         private readonly dynamicRunnerService: DynamicRunnerService,
-        private readonly domainService: SalesAssistantSkillsService,
+        private readonly domainService: SkillsService,
     ) {}
 
     async calculatePrice(
         context: ISkilledAgentRunContext,
         orderInput: Record<string, unknown>,
     ): Promise<QuoteResult> {
-        const { tenantId, businessEntityId } = context.assistant;
+        const tenantId = context.tenantId;
+        const businessEntityId = context.businessEntity._id;
 
         const pricingCode = await this.domainService.findSkillFileContent(
             tenantId, businessEntityId,
@@ -38,7 +39,7 @@ export class PricingHandler {
     }
 
     isPricingAvailable(context: ISkilledAgentRunContext): boolean {
-        return !!context.assistant.quickConfig?.canQuote;
+        return !!context.salesAssistantQuickConfig?.canQuote;
     }
 
     async hasPricingSkill(tenantId: ObjectId, businessEntityId: ObjectId): Promise<boolean> {

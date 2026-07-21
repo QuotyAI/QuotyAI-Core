@@ -1,33 +1,31 @@
 import { injectable } from 'tsyringe';
 import { getLogger } from '@logtape/logtape';
-import { UnifiedSalesAssistantChatbotService } from './unified-sales-assistant-chatbot.service.js';
+import { UnifiedChatbotService } from './unified-sales-assistant-chatbot.service.js';
 import { LlmConfigService } from '../llm-config.service.js';
-import { AssistantStorage } from '../../storage/assistants/assistant-storage.js';
 import { BusinessStorage } from '../../storage/businesses/business-storage.js';
 import { AiSalesAssistantDemoConversationAgentService } from '../../ai-agents/playground/ai-sales-assistant-demo-conversation.agent.js';
 import { eventBus } from '../event-bus.js';
-import { LLMProcessType, MessageDirection, MessageStatusEnum, StatelessApiChannelType, UnifiedInboxChannelType } from '../../schemas/enums.schema.js';
+import { LLMProcessType, MessageDirection, MessageStatusEnum, StatelessApiChannelType, UnifiedInboxChannelType, BusinessCodeBaseEnvironmentName } from '../../schemas/enums.schema.js';
 import { LLMAgentId } from '../../schemas/enums.schema.js';
 import { StatelessApiChannelInput } from './inbox-adapters/channel-inputs.js';
 import { StatelessApiAdapter } from './inbox-adapters/stateless-api.adapter.js';
 import { LangchainChatSkilledSalesAgentService } from '../../ai-agents/chat-reply-deepagent/ai-langchain-chat-skilled-sales.agent.js';
 import { ObjectId } from 'mongodb';
-import { GenerateDemoConversationRequest, GenerateDemoConversationResponse, ProcessSalesAssistantMessageRequest, DebugPipelineResponse } from '../../schemas/assistants/sales-assistant-playground.schema.js';
+import { GenerateDemoConversationRequest, GenerateDemoConversationResponse, ProcessSalesAssistantPlaygroundMessageRequest, DebugPipelineResponse } from '../../schemas/assistants/sales-assistant-playground.schema.js';
 import { BaseOmnichannelMessageResponse } from '../../schemas/omnichannel/native-inbox-common.schema.js';
 
 /**
- * Service for Sales Assistant API
+ * Service for Sales Assistant Playground
  * Handles direct AI assistant access without inbox dependencies
  * Stateless by default, with optional session tracking
  */
 @injectable()
-export class SalesAssistantPlaygroundService {
-    private readonly logger = getLogger(SalesAssistantPlaygroundService.name);
+export class PlaygroundService {
+    private readonly logger = getLogger(PlaygroundService.name);
 
     constructor(
-        private readonly unifiedChatbotService: UnifiedSalesAssistantChatbotService,
+        private readonly unifiedChatbotService: UnifiedChatbotService,
         private readonly llmConfigService: LlmConfigService,
-        private readonly assistantStorage: AssistantStorage,
         private readonly businessStorage: BusinessStorage,
         private readonly demoConversationAgent: AiSalesAssistantDemoConversationAgentService,
         private readonly statelessApiAdapter: StatelessApiAdapter,
@@ -36,18 +34,19 @@ export class SalesAssistantPlaygroundService {
 
     /**
      * Process a message through the sales assistant
-     * @param assistantId - The assistant ID
+     * @param businessEntityId - The business entity ID
      * @param tenantId - The tenant ID
      * @param request - The message request
      * @returns Promise with the processed message response
      */
     async processMessage(
-        assistantId: ObjectId,
+        businessEntityId: ObjectId,
         tenantId: ObjectId,
-        request: ProcessSalesAssistantMessageRequest,
-        conversationId: ObjectId
+        request: ProcessSalesAssistantPlaygroundMessageRequest,
+        conversationId: ObjectId,
+        environmentName: string = BusinessCodeBaseEnvironmentName.LIVE,
     ): Promise<BaseOmnichannelMessageResponse> {
-        this.logger.info(`Processing message for assistant ${assistantId}`);
+        this.logger.info(`Processing message for business entity ${businessEntityId}, env ${environmentName}`);
 
         // Get or create session
         try {
@@ -87,7 +86,8 @@ export class SalesAssistantPlaygroundService {
             const result = await this.unifiedChatbotService.processIncomingMessage(
                 StatelessApiChannelType.STATELESS_API,
                 tenantId,
-                assistantId,
+                businessEntityId,
+                environmentName,
                 input,
                 new AbortController().signal,
             );
@@ -130,13 +130,7 @@ export class SalesAssistantPlaygroundService {
         request: GenerateDemoConversationRequest,
         tenantId: ObjectId,
     ): Promise<GenerateDemoConversationResponse> {
-        this.logger.info(`Generating demo conversation for assistant ${request.assistantId}`);
-
-        // Get the sales assistant
-        const assistant = await this.assistantStorage.findSalesAssistantById(tenantId, request.assistantId);
-        if (!assistant) {
-            throw new Error(`Sales assistant not found: ${request.assistantId}`);
-        }
+        this.logger.info(`Generating demo conversation for business entity ${request.businessEntityId}`);
 
         // Get the business entity
         const businessEntity = await this.businessStorage.getBusinessEntityById(tenantId, request.businessEntityId);
@@ -144,9 +138,9 @@ export class SalesAssistantPlaygroundService {
             throw new Error(`Business entity not found: ${request.businessEntityId}`);
         }
 
-        // Get LLM configuration for the assistant
+        // Get LLM configuration
         const llmConfig = await this.llmConfigService.resolve({
-            processType: LLMProcessType.SALES_ASSISTANT,
+            processType: LLMProcessType.CHAT_AGENT,
             tenantId,
             agentId: LLMAgentId.AI_SALES_ASSISTANT_DEMO,
             context: {
@@ -156,7 +150,6 @@ export class SalesAssistantPlaygroundService {
 
         // Generate the demo conversation
         const result = await this.demoConversationAgent.generateDemoConversation(
-            assistant,
             businessEntity,
             llmConfig
         );
@@ -170,21 +163,22 @@ export class SalesAssistantPlaygroundService {
     }
 
     async debugPipeline(
-        assistantId: ObjectId,
+        businessEntityId: ObjectId,
         tenantId: ObjectId,
         message: string,
+        environmentName: string = BusinessCodeBaseEnvironmentName.LIVE,
     ): Promise<DebugPipelineResponse> {
         const startTime = Date.now();
-        this.logger.info(`Debug pipeline for assistant ${assistantId}`);
+        this.logger.info(`Debug pipeline for business entity ${businessEntityId}, env ${environmentName}`);
 
-        const assistant = await this.assistantStorage.findSalesAssistantById(tenantId, assistantId);
-        if (!assistant) throw new Error('Sales assistant not found');
+        const businessEntity = await this.businessStorage.getBusinessEntityById(tenantId, businessEntityId);
+        if (!businessEntity) throw new Error('Business entity not found');
 
         const llmConfig = await this.llmConfigService.resolve({
-            processType: LLMProcessType.SALES_ASSISTANT,
+            processType: LLMProcessType.CHAT_AGENT,
             tenantId,
             agentId: LLMAgentId.AI_LANGCHAIN_CHAT_SKILLED_SALES,
-            context: { assistantId: assistant._id, businessEntityId: assistant.businessEntityId },
+            context: { businessEntityId: businessEntity._id },
         });
 
         const conversationId = new ObjectId();
@@ -200,7 +194,7 @@ export class SalesAssistantPlaygroundService {
         };
 
         const runContext = await this.statelessApiAdapter.buildSkilledAgentRunContext(
-            tenantId, assistant, input, llmConfig, new AbortController().signal
+            tenantId, businessEntity, environmentName, input, llmConfig, new AbortController().signal
         );
         runContext.assistantPipelineRunId = new ObjectId();
 

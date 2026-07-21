@@ -1,21 +1,19 @@
 import { injectable } from 'tsyringe';
 import { getLogger } from '@logtape/logtape';
 import { ObjectId } from 'mongodb';
-import { UnifiedSalesAssistantChatbotService } from '../unified-sales-assistant-chatbot.service.js';
+import { UnifiedChatbotService } from '../unified-sales-assistant-chatbot.service.js';
 import { UnifiedNativeInboxConversationService } from '../../omnichannel/unified-native-inbox-conversation.service.js';
 import { ConversationStorage } from '../../../storage/omnichannel/conversation-storage.js';
 import { ChatwootInboxBridgeService } from '../../omnichannel/chatwoot/chatwoot-inbox-bridge.service.js';
-import { AssistantStorage } from '../../../storage/assistants/assistant-storage.js';
-import { NativeInboxChannelType, InboxBridgeType, AssistantSelectorStrategy, UnifiedInboxChannelType, SenderTypeEnum, InternalMessageType, MessageDirection } from '../../../schemas/enums.schema.js';
+import { BusinessStorage } from '../../../storage/businesses/business-storage.js';
+import { NativeInboxChannelType, InboxBridgeType, UnifiedInboxChannelType, SenderTypeEnum, InternalMessageType, MessageDirection } from '../../../schemas/enums.schema.js';
 import { ChannelInput, ChatwootChannelInput, TelegramChannelInput, FacebookChannelInput } from '../inbox-adapters/channel-inputs.js';
 import { ConversationAiAssignment } from '../../../schemas/omnichannel/native-inbox-common.schema.js';
-import { SalesBusinessAssistant } from '../../../schemas/assistants/sales-assistants.schema.js';
+import { BusinessEntityDoc } from '../../../collections/businesses.collections.js';
 import { NativeInboxConversationDoc } from '../../../collections/omnichannel.collections.js';
 
 export interface SilentSuggestionResult {
   suggestion: string;
-  assistantId: string;
-  assistantName: string;
   runId: ObjectId;
 }
 
@@ -24,11 +22,11 @@ export class SilentSuggestionService {
   private readonly logger = getLogger(SilentSuggestionService.name);
 
   constructor(
-    private readonly unifiedChatbot: UnifiedSalesAssistantChatbotService,
+    private readonly unifiedChatbot: UnifiedChatbotService,
     private readonly conversationService: UnifiedNativeInboxConversationService,
     private readonly conversationStorage: ConversationStorage,
     private readonly chatwootBridgeService: ChatwootInboxBridgeService,
-    private readonly assistantStorage: AssistantStorage,
+    private readonly businessStorage: BusinessStorage,
   ) {
     this.logger.info('SilentSuggestionService initialized');
   }
@@ -55,7 +53,7 @@ export class SilentSuggestionService {
     }
 
     // Resolve assistant from assignment
-    const assistant = await this.resolveAssistantFromAssignment(tenantId, assignment);
+    const { businessEntity, environmentName } = await this.resolveFromAssignment(tenantId, assignment);
 
     // Build minimal channel input for suggestion
     const input = await this.buildSuggestionInput(conversation, tenantId);
@@ -64,7 +62,8 @@ export class SilentSuggestionService {
     const result = await this.unifiedChatbot.generateSilentSuggestionOnly(
       conversation.channel as UnifiedInboxChannelType,
       tenantId,
-      assistant._id,
+      businessEntity._id,
+      environmentName,
       input,
       new AbortController().signal,
     );
@@ -85,41 +84,29 @@ export class SilentSuggestionService {
 
     return {
       suggestion: suggestionText,
-      assistantId: assistant._id!.toString(),
-      assistantName: assistant.name,
       runId: result.assistantPipelineRunId,
     };
   }
 
-  private async resolveAssistantFromAssignment(
+  private async resolveFromAssignment(
     tenantId: ObjectId,
     assignment: ConversationAiAssignment,
-  ): Promise<SalesBusinessAssistant> {
-    if (assignment.assistantSelectorStrategy === AssistantSelectorStrategy.DYNAMIC_LATEST) {
-      if (!assignment.businessEntityId) {
-        throw new Error('DYNAMIC_LATEST mode requires businessEntityId');
-      }
-      const latestAssistant = await this.assistantStorage.findMostRecentActiveAssistantForBusinessEntity(
-        tenantId,
-        assignment.businessEntityId,
-      );
-
-      if (!latestAssistant) {
-        throw new Error(`Latest Sales assistant not found`);
-      }
+  ): Promise<{ businessEntity: BusinessEntityDoc; environmentName: string }> {
+    if (!assignment.businessEntityId) {
+      throw new Error('Assignment requires businessEntityId');
     }
 
-    // FIXED_ASSISTANT mode (or legacy assignment without mode)
-    if (!assignment.assistantId) {
-      throw new Error('FIXED_ASSISTANT mode requires assistantId');
+    const environmentName = assignment.environmentName ?? 'production';
+
+    const businessEntity = await this.businessStorage.getBusinessEntityById(
+      tenantId,
+      assignment.businessEntityId,
+    );
+    if (!businessEntity) {
+      throw new Error(`Business entity not found: ${assignment.businessEntityId}`);
     }
 
-    const assistant = await this.assistantStorage.findSalesAssistantById(tenantId, assignment.assistantId);
-    if (!assistant) {
-      throw new Error(`Sales assistant not found: ${assignment.assistantId}`);
-    }
-
-    return assistant;
+    return { businessEntity, environmentName };
   }
 
   private async buildSuggestionInput(
@@ -192,7 +179,7 @@ export class SilentSuggestionService {
         conversationId,
         tenantId,
         inboxId,
-        { type: SenderTypeEnum.AI_SALES_ASSISTANT, id: '' },
+        { type: SenderTypeEnum.AI_CHAT_AGENT, id: '' },
         text,
         InternalMessageType.NOTE,
         { runId: runId.toString(), suggestion: true },

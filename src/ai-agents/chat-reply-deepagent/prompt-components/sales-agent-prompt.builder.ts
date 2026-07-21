@@ -18,13 +18,13 @@ export class SalesAgentPromptBuilder {
 
     async buildSystemPrompt(context: ISkilledAgentRunContext, skillsInstructions: string): Promise<BuildSystemPromptResult> {
 
-        const isHumanImpersonation = context.assistant.quickConfig?.impersonateHumanAssistant;
+        const isHumanImpersonation = context.salesAssistantQuickConfig?.impersonateHumanAssistant;
         const isVoice = context.channelContext?.channelType === VoiceInboxChannelType.LIVEKIT;
 
         const fallbackName = isHumanImpersonation ? 'a Sales Assistant' : 'AI Sales Agent';
-        const tone = context.assistant.quickConfig?.tone || AssistantTone.PROFESSIONAL;
-        const pitchIntensity = context.assistant.quickConfig?.pitchIntensity || PitchIntensity.NORMAL;
-        const handoverSensitivity = context.assistant.quickConfig?.handoverSensitivity || HandoverSensitivity.DEFAULT;
+        const tone = context.salesAssistantQuickConfig?.tone || AssistantTone.PROFESSIONAL;
+        const pitchIntensity = context.salesAssistantQuickConfig?.pitchIntensity || PitchIntensity.NORMAL;
+        const handoverSensitivity = context.salesAssistantQuickConfig?.handoverSensitivity || HandoverSensitivity.DEFAULT;
         const toneProps = getToneInstructions(tone);
         const pitchIntensityInstructions = getPitchIntensityInstructions(pitchIntensity);
         const handoverSensitivityInstructions = getHandoverSensitivityInstructions(handoverSensitivity);
@@ -36,8 +36,8 @@ You are an AI sales assistant that helps customers with inquiries and guides the
             rolePrompt
         ];
 
-        if (context.assistant.quickConfig?.impersonateHumanAssistant) {
-            promptParts.push(`Assistant name is **${context.assistant.quickConfig?.displayAssistantName || fallbackName}**.`);
+        if (context.salesAssistantQuickConfig?.impersonateHumanAssistant) {
+            promptParts.push(`Assistant name is **${context.salesAssistantQuickConfig?.displayAssistantName || fallbackName}**.`);
         }
 
         // PITCH INTENSITY
@@ -58,7 +58,7 @@ You are an AI sales assistant that helps customers with inquiries and guides the
         }
 
         // COMPANY INFO
-        const companyName = context.assistant.quickConfig?.displayBusinessName || context.businessEntity?.name;
+        const companyName = context.salesAssistantQuickConfig?.displayBusinessName || context.businessEntity?.name;
         if (companyName || context.businessEntity?.primaryIndustry || context.businessEntity?.secondaryIndustries?.length || context.businessEntity?.currency) {
             let companyInfo = '## Company Information';
             if (companyName) {
@@ -129,7 +129,7 @@ You are an AI sales assistant that helps customers with inquiries and guides the
         }
 
         const sentAssistantMessagesCount = context.conversationHistory?.filter(i => i.role === LlmMessageRole.Assistant)?.length || 0;
-        if (sentAssistantMessagesCount < 3 && !context.assistant.quickConfig?.provideIntroduction) {
+        if (sentAssistantMessagesCount < 3 && !context.salesAssistantQuickConfig?.provideIntroduction) {
             if (isVoice) {
                 promptParts.push(`## Voice Introduction Settings\nKeep greetings brief and natural. Be friendly but get to the point quickly.`);
             } else {
@@ -148,7 +148,7 @@ You are an AI sales assistant that helps customers with inquiries and guides the
         let humanMessageParts: string[] = [];
 
         // LANGUAGE
-        const preferredLanguageCode = context.assistant.quickConfig?.preferredLanguageCode;
+        const preferredLanguageCode = context.salesAssistantQuickConfig?.preferredLanguageCode;
         if (preferredLanguageCode) {
             humanMessageParts.push(`### Language\nPrefer to reply to the customer in the ${preferredLanguageCode} language, unless customer asks for a specific language.`);
         } else {

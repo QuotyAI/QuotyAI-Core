@@ -73,7 +73,6 @@ export const LlmConfigOverrideSchema = z.object({
   tenantId: MongoDbIdParamSchema.meta({ description: 'Tenant ID' }),
   processType: LLMProcessTypeSchema.meta({ description: 'Process type' }),
   agentId: LLMAgentIdSchema.optional().meta({ description: 'Specific agent ID (optional)' }),
-  assistantId: MongoDbIdParamSchema.optional().meta({ description: 'Assistant ID (optional)' }),
   level: LLMOverrideLevelSchema.meta({ description: 'Context level' }),
 
   // Context-specific IDs (replaces referenceId)
@@ -97,7 +96,6 @@ export const CreateLlmConfigOverrideSchema = z.object({
 
   // Context-specific IDs
   conversationId: z.string().optional().meta({ description: 'Conversation ID (for CONVERSATION level)' }),
-  assistantId: MongoDbIdParamSchema.optional().meta({ description: 'Assistant ID' }),
   inboxId: z.string().optional().meta({ description: 'Inbox ID (for INBOX level)' }),
   businessEntityId: MongoDbIdParamSchema.optional().meta({ description: 'Business Entity ID (for BUSINESS_ENTITY level)' }),
 
@@ -114,7 +112,6 @@ export const UpdateLlmConfigOverrideSchema = z.object({
   level: LLMOverrideLevelSchema.optional().meta({ description: 'Context level' }),
 
   // Context-specific IDs
-  assistantId: MongoDbIdParamSchema.optional().meta({ description: 'Assistant ID' }),
   conversationId: z.string().optional().meta({ description: 'Conversation ID (for CONVERSATION level)' }),
   inboxId: z.string().optional().meta({ description: 'Inbox ID (for INBOX level)' }),
   businessEntityId: MongoDbIdParamSchema.optional().meta({ description: 'Business Entity ID (for BUSINESS_ENTITY level)' }),
@@ -130,7 +127,6 @@ export const ResolveLlmConfigSchema = z.object({
   processType: LLMProcessTypeSchema.meta({ description: 'Process type' }),
   agentId: LLMAgentIdSchema.optional().meta({ description: 'Agent ID' }),
 
-  assistantId: MongoDbIdParamSchema.optional().meta({ description: 'Assistant ID' }),
   conversationId: z.string().optional().meta({ description: 'Conversation ID' }),
   inboxId: z.string().optional().meta({ description: 'Inbox ID' }),
   businessEntityId: MongoDbIdParamSchema.optional().meta({ description: 'Business Entity ID' }),

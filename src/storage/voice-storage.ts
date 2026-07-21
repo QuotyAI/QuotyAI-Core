@@ -27,7 +27,7 @@ export interface CreateVoiceInboxInput {
     playDialtone?: boolean;
     language?: VoiceLanguage;
   };
-  assistantId?: ObjectId;
+  businessEntityId?: ObjectId;
   agentName?: string;
 }
 
@@ -47,7 +47,7 @@ export interface CreateVoiceSessionInput {
   }>;
   conversationId?: ObjectId;
   contactId?: ObjectId;
-  assistantId?: ObjectId;
+  businessEntityId?: ObjectId;
   startedAt: Date;
 }
 
@@ -64,7 +64,7 @@ export class VoiceStorage {
       name: input.name,
       status: input.status,
       voiceSettings: input.voiceSettings,
-      assistantId: input.assistantId,
+      businessEntityId: input.businessEntityId,
       agentName: input.agentName,
       createdAt: new Date(),
     };
@@ -102,7 +102,7 @@ export class VoiceStorage {
       participants: input.participants,
       conversationId: input.conversationId,
       contactId: input.contactId,
-      assistantId: input.assistantId,
+      businessEntityId: input.businessEntityId,
       startedAt: input.startedAt,
       createdAt: new Date(),
     };

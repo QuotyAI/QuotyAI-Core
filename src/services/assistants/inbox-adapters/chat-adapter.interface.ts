@@ -2,9 +2,10 @@ import { ISkilledAgentRunContext } from '../../../ai-agents/chat-reply-deepagent
 import { UnifiedInboxChannelType } from '../../../schemas/enums.schema.js';
 import { ChannelInput } from './channel-inputs.js';
 import { LlmConversationHistoryMessage, UnifiedConversationId } from '../../../schemas/common.schema.js';
-import { SalesAssistantConversationState, SalesBusinessAssistant } from '../../../schemas/assistants/sales-assistants.schema.js';
+import { SalesAssistantConversationState } from '../../../schemas/assistants/sales-assistants.schema.js';
 import { ObjectId } from 'mongodb';
 import { LangchainInitModelConfigDoc } from '../../../collections/byok.collections.js';
+import { BusinessEntityDoc } from '../../../collections/businesses.collections.js';
 
 export interface AdapterCapabilities {
   supportsHandover: boolean;
@@ -40,7 +41,8 @@ export interface IChatAdapter {
 
   buildSkilledAgentRunContext(
     tenantId: ObjectId,
-    assistant: SalesBusinessAssistant,
+    businessEntity: BusinessEntityDoc,
+    environmentName: string,
     input: ChannelInput,
     llmConfig: LangchainInitModelConfigDoc,
     abortSignal: AbortSignal

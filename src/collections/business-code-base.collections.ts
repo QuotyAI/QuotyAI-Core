@@ -3,10 +3,10 @@ import type {
   BusinessCodeBaseGenerationState,
   BusinessCodeBaseStagingAreaState,
   BusinessCodeBaseEnvironmentEventAction,
-  BusinessCodeBaseEnvironmentName,
   BusinessCodeBaseFileChangeAction,
   BusinessCodeBaseFileStorageKind,
 } from '../schemas/enums.schema.js';
+import type { SalesAssistantQuickConfigDoc } from './assistants.collections.js';
 
 
 
@@ -50,7 +50,7 @@ export interface BusinessCodeBaseGenerationDoc {
   _id: ObjectId;
   tenantId: ObjectId;
   businessEntityId: ObjectId;
-  environment: BusinessCodeBaseEnvironmentName;
+  environment: string;
   files: FileVersionEntry[];
   parentGenerationId?: ObjectId;
   diffSummary: BusinessCodeBaseGenerationDeltaDoc;
@@ -78,7 +78,7 @@ export interface BusinessCodeBaseStagingAreaDoc {
   description: string;
   createdBy: ObjectId;
   conversationThreadId?: string;
-  baseEnvironment: BusinessCodeBaseEnvironmentName;
+  baseEnvironment: string;
   baseGenerationId: ObjectId;
   pendingEdits: FileVersionEntry[];
   pendingDeletes: string[];
@@ -95,7 +95,7 @@ export interface BusinessCodeBaseEnvironmentEventDoc {
   _id: ObjectId;
   tenantId: ObjectId;
   businessEntityId: ObjectId;
-  environment: BusinessCodeBaseEnvironmentName;
+  environment: string;
   action: BusinessCodeBaseEnvironmentEventAction;
   fromGenerationId: ObjectId;
   toGenerationId: ObjectId;
@@ -108,10 +108,11 @@ export interface BusinessCodeBaseEnvironmentEventDoc {
 // ── HEAD pointers (embedded on BusinessEntityDoc) ────────────────────────────
 export interface BusinessCodeBaseEnvironmentHeadDoc {
   currentGenerationId: ObjectId;
+  salesAssistantQuickConfig?: SalesAssistantQuickConfigDoc;
   lockThreadId?: string;
   lockAcquiredAt?: Date;
 }
 
 export interface BusinessCodeBaseHeadDoc {
-  environments: Record<BusinessCodeBaseEnvironmentName, BusinessCodeBaseEnvironmentHeadDoc>;
+  environments: Record<string, BusinessCodeBaseEnvironmentHeadDoc>;
 }

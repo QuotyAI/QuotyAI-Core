@@ -8,7 +8,7 @@ import { SalesSkillTools } from './sales-skills-tools.constants.js';
 import { ISkilledAgentRunContext } from './sales-skill-channel-contexts.interfaces.js';
 import { LivekitTool } from './simplified-order-input-tools.handler.js';
 import { llm } from '@livekit/agents';
-import { SalesAssistantSkillsService } from '../../../services/assistants/sales-assistant-skills.service.js';
+import { SkillsService } from '../../../services/assistants/sales-assistant-skills.service.js';
 import { LOCKED_SKILL_NAMES, SkillNodeLoader, SalesAssistantLockedSkillResource } from '../../../schemas/enums.schema.js';
 
 @injectable()
@@ -17,14 +17,14 @@ export class OfferingsSkill extends BaseSkillAbstract {
     readonly name = 'offerings';
 
     constructor(
-        private readonly domainService: SalesAssistantSkillsService,
+        private readonly domainService: SkillsService,
     ) {
         super();
     }
 
     public async isActive(context: ISkilledAgentRunContext): Promise<boolean> {
         return this.domainService.hasSkillFile(
-            context.tenantId, context.assistant.businessEntityId,
+            context.tenantId, context.businessEntity._id,
             LOCKED_SKILL_NAMES[SkillNodeLoader.OFFERINGS_SCHEMA],
             SalesAssistantLockedSkillResource.SCHEMA_SCHEMA_JSON,
         );
@@ -41,7 +41,7 @@ export class OfferingsSkill extends BaseSkillAbstract {
         }
 
         const offeringsSchema = await this.domainService.findSkillFileContent(
-            context.tenantId, context.assistant.businessEntityId,
+            context.tenantId, context.businessEntity._id,
             LOCKED_SKILL_NAMES[SkillNodeLoader.OFFERINGS_SCHEMA],
             SalesAssistantLockedSkillResource.SCHEMA_SCHEMA_JSON,
         );
@@ -66,7 +66,7 @@ ${offeringsSchema}
         if (!hasPricingParameters) return [];
 
         const offeringsSchema = await this.domainService.findSkillFileContent(
-            context.tenantId, context.assistant.businessEntityId,
+            context.tenantId, context.businessEntity._id,
             LOCKED_SKILL_NAMES[SkillNodeLoader.OFFERINGS_SCHEMA],
             SalesAssistantLockedSkillResource.SCHEMA_SCHEMA_JSON,
         );
@@ -80,7 +80,7 @@ ${offeringsSchema}
         if (!hasPricingParameters) return [];
 
         const offeringsSchema = await this.domainService.findSkillFileContent(
-            context.tenantId, context.assistant.businessEntityId,
+            context.tenantId, context.businessEntity._id,
             LOCKED_SKILL_NAMES[SkillNodeLoader.OFFERINGS_SCHEMA],
             SalesAssistantLockedSkillResource.SCHEMA_SCHEMA_JSON,
         );

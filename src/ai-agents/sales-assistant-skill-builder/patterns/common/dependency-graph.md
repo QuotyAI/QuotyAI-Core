@@ -1,5 +1,14 @@
 # Dependency Graph — Cascade Reference
 
+## Ownership
+
+| Layer | Who writes | Tool |
+|-------|------------|------|
+| `skill.md`, `reference.md` | Main agent | `update_kb` (auto version + dirty) |
+| `schema/`, `scripts/`, `tools/`, `config/` | `skill-code-generator` | `write_resource` + `generate_*` |
+
+Main agent never writes resources. Codegen never edits knowledge docs.
+
 ## Locked Skill Dependencies
 
 ```
@@ -14,10 +23,11 @@ system_prompt  (independent)
 
 ## Cascade Rules
 
-1. **offerings_schema** must be updated FIRST (defines product/service types)
+1. **offerings_schema** knowledge/docs first (defines product/service types)
 2. **order_schema** depends on offerings (references product types)
 3. **pricing_formula**, **scheduling_function**, **validation_function** depend on order schema
 4. **router**, **callback**, **system_prompt** are independent — no cascade needed
+5. After all knowledge edits for a turn, main calls `task(skill-code-generator)` once
 
 ## Parallelization
 
@@ -43,8 +53,8 @@ After `order_schema` is regenerated, these can run in parallel:
 
 Each locked skill has these resource types:
 - `/skill.md` — instructions + YAML frontmatter (platform-owned for locked skills)
-- `/reference.md` — fact data (user-editable)
-- `/scripts/function.js` — generated executable code (auto-derived)
-- `/schema/schema.json` — JSON Schema (source of truth, user-editable)
+- `/reference.md` — fact data (user-editable via main agent)
+- `/scripts/function.js` — generated executable code (codegen only)
+- `/schema/schema.json` — JSON Schema generated from reference (codegen only)
 - `/schema/schema.ts` — TypeScript type (auto-derived, read-only)
 - `/schema/dereferenced.json` — Dereferenced schema (auto-derived, read-only)

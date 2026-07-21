@@ -1,7 +1,6 @@
 import { injectable } from 'tsyringe';
 import { ChatwootWebhookPayload } from '../../chatwoot/chatwoot-webhook.dto.js';
 import { ExternalChatwootInboxBridge } from '../../schemas/omnichannel/chatwoot.schema.js';
-import { ManagementBusinessAssistant } from '../../schemas/assistants/management-assistants.schema.js';
 import { ReceiptDto, ReceiptModificationRequestDto } from '../../schemas/businesses/receipt.schema.js';
 import { LLMProcessType, ReceiptType } from '../../schemas/enums.schema.js';
 import { AiReceiptModificationAgentService } from '../../ai-agents/receipts/ai-receipt-modification.agent.js';
@@ -13,8 +12,7 @@ import { TenantStorage } from '../../storage/tenant-storage.js';
 import { I18nService } from '../i18n.service.js';
 import { LlmConfigService } from '../../services/llm-config.service.js';
 import { formatDateInTimezone, DEFAULT_TIMEZONE } from '../../utils/timezone.util.js';
-import { ManagementAssistantStorage } from '../../storage/assistants/management-assistant-storage.js';
-import { ManagementBusinessAssistantSchema } from '../../schemas/assistants/management-assistants.schema.js';
+import { BusinessEntityDoc } from '../../collections/businesses.collections.js';
 import { ChatwootMessageService } from '../omnichannel/chatwoot/chatwoot-message.service.js';
 import { getLogger } from '@logtape/logtape';
 import { ObjectId } from 'mongodb';
@@ -42,7 +40,6 @@ export class ManagementBusinessAssistantChatbot {
     private readonly chatwootInboxBridgeService: ChatwootInboxBridgeService,
     private readonly llmService: LlmConfigService,
     private readonly i18n: I18nService,
-    private readonly managementAssistantStorage: ManagementAssistantStorage,
     private readonly chatwootMessageService: ChatwootMessageService
   ) { }
 
@@ -60,13 +57,12 @@ export class ManagementBusinessAssistantChatbot {
     
     this.validateInputs(tenantId, payload, chatwootInboxBridge);
 
-    // Get the assistant configuration
-    const assistantDoc = await this.managementAssistantStorage.findManagementAssistantById(new ObjectId(chatwootInboxBridge.assistantId!.toString()));
-    if (!assistantDoc || assistantDoc.tenantId.toString() !== tenantId.toString()) {
+    // Get the business entity configuration
+    const businessEntity = await this.businessStorage.getBusinessEntityById(tenantId, new ObjectId(chatwootInboxBridge.businessEntityId!.toString()));
+    if (!businessEntity || businessEntity.tenantId.toString() !== tenantId.toString()) {
       throw new Error('Accountant assistant not found or missing receipt scanner configuration');
     }
-    const assistant = ManagementBusinessAssistantSchema.parse(assistantDoc);
-    const lang = assistant.preferredLanguageCode || 'en';
+    const lang = businessEntity.skillsPrimaryLanguageCode || 'en';
 
     if (context.signal.aborted) return;
 
@@ -74,29 +70,29 @@ export class ManagementBusinessAssistantChatbot {
     if (payload.content_attributes?.in_reply_to) {
       this.logger.info(`Detected reply message to ${payload.content_attributes.in_reply_to}`);
       context.markAsStateChanging();
-      await this.handleReplyMessage(tenantId, payload, chatwootInboxBridge, assistant, lang, context);
+      await this.handleReplyMessage(tenantId, payload, chatwootInboxBridge, businessEntity, lang, context);
       return;
     }
 
     // Check if message is a command
     const trimmedContent = payload.content?.trim();
     if (trimmedContent === this.COMMANDS.TODAY) {
-      await this.handleTodaySummaryMessage(tenantId, payload, chatwootInboxBridge, assistant, lang);
+      await this.handleTodaySummaryMessage(tenantId, payload, chatwootInboxBridge, businessEntity, lang);
     } else if (trimmedContent === this.COMMANDS.RESET) {
       context.markAsStateChanging();
-      await this.handleResetMessage(tenantId, payload, chatwootInboxBridge, assistant, lang);
+      await this.handleResetMessage(tenantId, payload, chatwootInboxBridge, businessEntity, lang);
     } else if (trimmedContent === this.COMMANDS.CATEGORIES) {
-      await this.handleCategoriesMessage(tenantId, payload, chatwootInboxBridge, assistant, lang);
+      await this.handleCategoriesMessage(tenantId, payload, chatwootInboxBridge, businessEntity, lang);
     } else if (trimmedContent === this.COMMANDS.FIX) {
-      await this.handleFixMessage(tenantId, payload, chatwootInboxBridge, assistant, lang);
+      await this.handleFixMessage(tenantId, payload, chatwootInboxBridge, businessEntity, lang);
     } else if (trimmedContent === this.COMMANDS.HELP) {
       await this.handleHelpMessage(payload, chatwootInboxBridge, lang);
     } else if (payload.attachments && payload.attachments.length > 0) {
       context.markAsStateChanging();
-      await this.handleAttachedReceiptImagesMessage(payload, assistant, chatwootInboxBridge, lang, context);
+      await this.handleAttachedReceiptImagesMessage(payload, businessEntity, chatwootInboxBridge, lang, context);
     } else if (payload.content && payload.content.trim()) {
       context.markAsStateChanging();
-      await this.handleTextReceiptMessage(payload, assistant, chatwootInboxBridge, lang, context);
+      await this.handleTextReceiptMessage(payload, businessEntity, chatwootInboxBridge, lang, context);
     } else {
       const message = this.i18n.t('assistant.CANNOT_HANDLE_MESSAGE', { lang });
       this.logger.info(`Sending message in ${lang}: ${message}`);
@@ -117,8 +113,8 @@ export class ManagementBusinessAssistantChatbot {
     if (!chatwootInboxBridge || typeof chatwootInboxBridge !== 'object') {
       throw new Error('Invalid chatwoot bot configuration');
     }
-    if (!chatwootInboxBridge.assistantId) {
-      throw new Error('Chatwoot inbox missing assistant ID');
+    if (!chatwootInboxBridge.businessEntityId) {
+      throw new Error('Chatwoot inbox missing business entity ID');
     }
   }
 
@@ -165,9 +161,9 @@ export class ManagementBusinessAssistantChatbot {
     return `${amount.toFixed(2)} ${currencyCode}`;
   }
 
-  private async handleTodaySummaryMessage(tenantId: ObjectId, payload: ChatwootWebhookPayload, chatwootInboxBridge: ExternalChatwootInboxBridge, assistant: ManagementBusinessAssistant, lang: string): Promise<void> {
+  private async handleTodaySummaryMessage(tenantId: ObjectId, payload: ChatwootWebhookPayload, chatwootInboxBridge: ExternalChatwootInboxBridge, businessEntity: BusinessEntityDoc, lang: string): Promise<void> {
     try {
-      const timezone = await this.getTimezoneForStore(assistant.businessEntityId, tenantId);
+      const timezone = await this.getTimezoneForStore(businessEntity._id, tenantId);
       const today = new Date();
       const summary = await this.businessEntityReceiptsService.generateDailySummary(tenantId, today, timezone);
 
@@ -202,13 +198,13 @@ export class ManagementBusinessAssistantChatbot {
     }
   }
 
-  private async handleResetMessage(tenantId: ObjectId, payload: ChatwootWebhookPayload, chatwootInboxBridge: ExternalChatwootInboxBridge, assistant: ManagementBusinessAssistant, lang: string): Promise<void> {
+  private async handleResetMessage(tenantId: ObjectId, payload: ChatwootWebhookPayload, chatwootInboxBridge: ExternalChatwootInboxBridge, businessEntity: BusinessEntityDoc, lang: string): Promise<void> {
     try {
-      const deletedCount = await this.businessEntityReceiptsService.deleteAllOcrReceiptsByBusinessEntity(tenantId, assistant.businessEntityId.toString());
+      const deletedCount = await this.businessEntityReceiptsService.deleteAllOcrReceiptsByBusinessEntity(tenantId, businessEntity._id.toString());
 
       let message = this.i18n.t('assistant.RESET_COMPLETE_TITLE', { lang });
       message += this.i18n.t('assistant.DELETED_RECEIPTS', { lang, args: { count: deletedCount } });
-      message += this.i18n.t('assistant.STORE_LOCATION', { lang, args: { id: assistant.businessEntityId } });
+      message += this.i18n.t('assistant.STORE_LOCATION', { lang, args: { id: businessEntity._id } });
       message += this.i18n.t('assistant.RESET_MESSAGE', { lang });
 
       await this.chatwootMessageService.sendMessage(chatwootInboxBridge, payload.conversation.id, message);
@@ -222,9 +218,9 @@ export class ManagementBusinessAssistantChatbot {
     }
   }
 
-  private async handleCategoriesMessage(tenantId: ObjectId, payload: ChatwootWebhookPayload, chatwootInboxBridge: ExternalChatwootInboxBridge, assistant: ManagementBusinessAssistant, lang: string): Promise<void> {
+  private async handleCategoriesMessage(tenantId: ObjectId, payload: ChatwootWebhookPayload, chatwootInboxBridge: ExternalChatwootInboxBridge, businessEntity: BusinessEntityDoc, lang: string): Promise<void> {
     try {
-      const timezone = await this.getTimezoneForStore(assistant.businessEntityId, tenantId);
+      const timezone = await this.getTimezoneForStore(businessEntity._id, tenantId);
       const today = new Date();
       const categoriesSummary = await this.businessEntityReceiptsService.generateMonthlyCategoriesSummary(tenantId, today, timezone);
 
@@ -282,9 +278,9 @@ export class ManagementBusinessAssistantChatbot {
     await this.chatwootMessageService.sendMessage(chatwootInboxBridge, payload.conversation.id, message);
   }
 
-  private async handleFixMessage(tenantId: ObjectId, payload: ChatwootWebhookPayload, chatwootInboxBridge: ExternalChatwootInboxBridge, assistant: ManagementBusinessAssistant, lang: string): Promise<void> {
+  private async handleFixMessage(tenantId: ObjectId, payload: ChatwootWebhookPayload, chatwootInboxBridge: ExternalChatwootInboxBridge, businessEntity: BusinessEntityDoc, lang: string): Promise<void> {
     try {
-      const timezone = await this.getTimezoneForStore(assistant.businessEntityId, tenantId);
+      const timezone = await this.getTimezoneForStore(businessEntity._id, tenantId);
 
       const incompleteReceipts = await this.businessEntityReceiptsService.getIncompleteReceipts(tenantId);
 
@@ -329,10 +325,10 @@ export class ManagementBusinessAssistantChatbot {
     }
   }
 
-  private async handleAttachedReceiptImagesMessage(payload: ChatwootWebhookPayload, assistant: ManagementBusinessAssistant, chatwootInboxBridge: ExternalChatwootInboxBridge, lang: string, context: { signal: AbortSignal }): Promise<void> {
+  private async handleAttachedReceiptImagesMessage(payload: ChatwootWebhookPayload, businessEntity: BusinessEntityDoc, chatwootInboxBridge: ExternalChatwootInboxBridge, lang: string, context: { signal: AbortSignal }): Promise<void> {
     if (!payload.attachments) return;
 
-    const tenant = await this.tenantStorage.getTenantById(assistant.tenantId!);
+    const tenant = await this.tenantStorage.getTenantById(businessEntity.tenantId!);
     this.logger.info(`Processing ${payload.attachments.length} attachments`);
     const processedReceipts: ReceiptDto[] = [];
 
@@ -350,7 +346,7 @@ export class ManagementBusinessAssistantChatbot {
 
       try {
         const ocrImageRequest = await this.attachmentsService.toOcrImageRequest(attachment);
-        const createdReceiptDtos = await this.businessEntityReceiptsService.ocrReceiptsImage(ocrImageRequest, tenant!, assistant.businessEntityId, payload.id, payload.conversation.id);
+        const createdReceiptDtos = await this.businessEntityReceiptsService.ocrReceiptsImage(ocrImageRequest, tenant!, businessEntity._id, payload.id, payload.conversation.id);
         processedReceipts.push(...createdReceiptDtos);
       } catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
@@ -365,19 +361,19 @@ export class ManagementBusinessAssistantChatbot {
     if (context.signal.aborted) return;
 
     this.logger.info(`Processed ${processedReceipts.length} receipts from attachments`);
-    await this.processReceiptsAndSendMessages(processedReceipts, assistant, chatwootInboxBridge, payload.conversation.id, lang, payload.attachments.length, hasProcessingError);
+    await this.processReceiptsAndSendMessages(processedReceipts, businessEntity, chatwootInboxBridge, payload.conversation.id, lang, payload.attachments.length, hasProcessingError);
   }
 
-  private async handleTextReceiptMessage(payload: ChatwootWebhookPayload, assistant: ManagementBusinessAssistant, chatwootInboxBridge: ExternalChatwootInboxBridge, lang: string, context: { signal: AbortSignal }): Promise<void> {
+  private async handleTextReceiptMessage(payload: ChatwootWebhookPayload, businessEntity: BusinessEntityDoc, chatwootInboxBridge: ExternalChatwootInboxBridge, lang: string, context: { signal: AbortSignal }): Promise<void> {
     if (!payload.content) return;
 
-    const tenant = await this.tenantStorage.getTenantById(assistant.tenantId!);
+    const tenant = await this.tenantStorage.getTenantById(businessEntity.tenantId!);
     this.logger.info(`Processing text message for receipt extraction`);
     const processedReceipts: ReceiptDto[] = [];
 
     let hasProcessingError = false;
     try {
-      const createdReceiptDtos = await this.businessEntityReceiptsService.ocrReceiptsText(payload.content.trim(), tenant!, assistant.businessEntityId, payload.id, payload.conversation.id, context.signal);
+      const createdReceiptDtos = await this.businessEntityReceiptsService.ocrReceiptsText(payload.content.trim(), tenant!, businessEntity._id, payload.id, payload.conversation.id, context.signal);
       processedReceipts.push(...createdReceiptDtos);
     } catch (error) {
       const errMsg = error instanceof Error ? error.message : String(error);
@@ -389,14 +385,14 @@ export class ManagementBusinessAssistantChatbot {
     }
 
     this.logger.info(`Processed ${processedReceipts.length} receipts from text`);
-    await this.processReceiptsAndSendMessages(processedReceipts, assistant, chatwootInboxBridge, payload.conversation.id, lang, 1, hasProcessingError);
+    await this.processReceiptsAndSendMessages(processedReceipts, businessEntity, chatwootInboxBridge, payload.conversation.id, lang, 1, hasProcessingError);
   }
 
   private async handleReplyMessage(
     tenantId: ObjectId,
     payload: ChatwootWebhookPayload,
     chatwootInboxBridge: ExternalChatwootInboxBridge,
-    assistant: ManagementBusinessAssistant,
+    businessEntity: BusinessEntityDoc,
     lang: string,
     context: { signal: AbortSignal }
   ): Promise<void> {
@@ -443,10 +439,9 @@ export class ManagementBusinessAssistantChatbot {
       const llmConfig = await this.llmService.resolve({
         processType: LLMProcessType.MANAGEMENT_AGENT,
         tenantId,
-        agentId: LLMAgentId.MANAGEMENT_ASSISTANT_CHATBOT,
+        agentId: 'management-assistant.chatbot.ts' as LLMAgentId,
         context: {
-          assistantId: assistant._id,
-          businessEntityId: assistant.businessEntityId,
+        businessEntityId: businessEntity._id,
         },
       });
 
@@ -537,7 +532,7 @@ export class ManagementBusinessAssistantChatbot {
 
   private async processReceiptsAndSendMessages(
     receipts: ReceiptDto[],
-    assistant: ManagementBusinessAssistant,
+    businessEntity: BusinessEntityDoc,
     chatwootInboxBridge: ExternalChatwootInboxBridge,
     conversationId: number,
     lang: string,
@@ -546,9 +541,9 @@ export class ManagementBusinessAssistantChatbot {
   ): Promise<void> {
     if (receipts.length > 0) {
       if (receipts.length === 1) {
-        await this.sendSingleReceiptMessage(receipts[0], assistant, chatwootInboxBridge, conversationId, lang);
+        await this.sendSingleReceiptMessage(receipts[0], businessEntity, chatwootInboxBridge, conversationId, lang);
       } else {
-        await this.sendMultipleReceiptMessages(receipts, assistant, chatwootInboxBridge, conversationId, lang);
+        await this.sendMultipleReceiptMessages(receipts, businessEntity, chatwootInboxBridge, conversationId, lang);
       }
       this.logger.info(`Processed receipts and sent messages for ${receipts.length} receipts`);
     } else if (!hasProcessingError) {
@@ -558,13 +553,13 @@ export class ManagementBusinessAssistantChatbot {
 
   private async sendSingleReceiptMessage(
     receipt: ReceiptDto,
-    assistant: ManagementBusinessAssistant,
+    businessEntity: BusinessEntityDoc,
     chatwootInboxBridge: ExternalChatwootInboxBridge,
     conversationId: number,
     lang: string
   ): Promise<void> {
     const message = await this.formatReceiptMessage(receipt, lang, true);
-    const summaryMessage = await this.generateSummaryMessage(assistant.tenantId!, receipt.businessEntityId, lang);
+    const summaryMessage = await this.generateSummaryMessage(businessEntity.tenantId!, receipt.businessEntityId, lang);
     const idMessage = this.i18n.t('assistant.RECEIPT_ID', { lang, args: { id: receipt._id } });
     const fullMessage = message + summaryMessage + '\n' + idMessage;
 
@@ -573,7 +568,7 @@ export class ManagementBusinessAssistantChatbot {
 
   private async sendMultipleReceiptMessages(
     receipts: ReceiptDto[],
-    assistant: ManagementBusinessAssistant,
+    businessEntity: BusinessEntityDoc,
     chatwootInboxBridge: ExternalChatwootInboxBridge,
     conversationId: number,
     lang: string
@@ -585,7 +580,7 @@ export class ManagementBusinessAssistantChatbot {
       await this.chatwootMessageService.sendMessage(chatwootInboxBridge, conversationId, fullMessage);
     }
 
-    const summaryMessage = await this.generateSummaryMessage(assistant.tenantId!, receipts[0].businessEntityId, lang);
+    const summaryMessage = await this.generateSummaryMessage(businessEntity.tenantId!, receipts[0].businessEntityId, lang);
     await this.chatwootMessageService.sendMessage(chatwootInboxBridge, conversationId, summaryMessage);
   }
 
@@ -801,26 +796,22 @@ export class ManagementBusinessAssistantChatbot {
     return `Receipt ${receipt._id?.toString().slice(-6)}`;
   }
 
-  async triggerTestNotification(tenantId: ObjectId, assistantId: string): Promise<void> {
+  async triggerTestNotification(tenantId: ObjectId, businessEntityId: string): Promise<void> {
     try {
-      this.logger.info(`Triggering test notification for assistant ${assistantId}`);
+      this.logger.info(`Triggering test notification for business entity ${businessEntityId}`);
 
       const message = 'TEST'; // TODO get from i18n file
 
-      // Get the assistant configuration
-      const assistantDoc = await this.managementAssistantStorage.findManagementAssistantById(new ObjectId(assistantId));
-      if (assistantDoc && assistantDoc.tenantId.toString() !== tenantId.toString()) {
-        throw new Error('Management business assistant not found');
-      }
-      const assistant = assistantDoc ? ManagementBusinessAssistantSchema.parse(assistantDoc) : null;
-      if (!assistant) {
-        throw new Error('Management business assistant not found');
+      // Get the business entity configuration
+      const businessEntity = await this.businessStorage.getBusinessEntityById(tenantId, new ObjectId(businessEntityId));
+      if (!businessEntity || businessEntity.tenantId.toString() !== tenantId.toString()) {
+        throw new Error('Business entity not found');
       }
 
       // Get handover event receivers from management config
-      const handoverEventReceivers = assistant.managementConfigSnapshot?.handoverEventReceivers;
+      const handoverEventReceivers = businessEntity.managementAssistantConfig?.handoverEventReceivers;
       if (!handoverEventReceivers || handoverEventReceivers.length === 0) {
-        this.logger.warn(`No handover event receivers configured for assistant ${assistantId}`);
+        this.logger.warn(`No handover event receivers configured for business entity ${businessEntityId}`);
         return;
       }
 
@@ -847,7 +838,7 @@ export class ManagementBusinessAssistantChatbot {
 
     } catch (error) {
       const errMsg = error instanceof Error ? error.message : String(error);
-      this.logger.error(`Failed to trigger test notification for assistant ${assistantId}: ${errMsg}`);
+      this.logger.error(`Failed to trigger test notification for business entity ${businessEntityId}: ${errMsg}`);
       throw error;
     }
   }

@@ -2,9 +2,7 @@ import { injectable } from 'tsyringe';
 import { getLogger } from '@logtape/logtape';
 import { ObjectId } from 'mongodb';
 import { BusinessEntityDoc } from '../../storage/businesses/business-storage.js';
-import { SalesAssistantQuickConfigDoc } from '../../collections/assistants.collections.js';
-import { PitchIntensity, HandoverSensitivity, SkillLanguage } from '../../schemas/enums.schema.js';
-import { AssistantTone } from '../../schemas/enums.schema.js';
+import { SkillLanguage } from '../../schemas/enums.schema.js';
 import { Currency } from '../../handbooks/currencies.handbook.js';
 import { CountriesDefaultValuesService } from '../../handbooks/countries-default-values.handbook.js';
 import { TenantStorage } from '../../storage/tenant-storage.js';
@@ -12,7 +10,7 @@ import { BusinessStorage } from '../../storage/businesses/business-storage.js';
 import { CrossTenantAnalyticalEventType } from '../../schemas/enums.schema.js';
 import { CrossTenantAnalyticalEventService } from '../cross-tenant-analytical-event.service.js';
 import { CreateBusinessEntity } from '../../schemas/businesses/business-entities.schema.js';
-import { SalesAssistantSkillScaffoldService } from '../assistants/sales-assistant-skill-scaffold.service.js';
+import { SkillScaffoldService } from '../assistants/sales-assistant-skill-scaffold.service.js';
 
 @injectable()
 export class BusinessesService {
@@ -23,7 +21,7 @@ export class BusinessesService {
     private readonly countriesDefaultValuesService: CountriesDefaultValuesService,
     private readonly tenantStorage: TenantStorage,
     private readonly analyticalEventService: CrossTenantAnalyticalEventService,
-    private readonly skillScaffoldService: SalesAssistantSkillScaffoldService,
+    private readonly skillScaffoldService: SkillScaffoldService,
   ) {
     this.logger.info('BusinessesService initialized');
   }
@@ -36,30 +34,12 @@ export class BusinessesService {
 
     const enhancedDto = { ...createDto } as CreateBusinessEntity;
 
-    let preferredLanguageCode: string | undefined;
     if (tenant?.countryCode) {
       const countryDefaults = this.countriesDefaultValuesService.getDefaultsForCountry(tenant.countryCode);
-      preferredLanguageCode = countryDefaults.languageCode;
 
       if (!enhancedDto.timezone) enhancedDto.timezone = countryDefaults.timezone;
       if (!enhancedDto.currencyCode) enhancedDto.currencyCode = countryDefaults.currency as Currency;
       if (!enhancedDto.skillsPrimaryLanguageCode) enhancedDto.skillsPrimaryLanguageCode = countryDefaults.languageCode as SkillLanguage;
-    }
-
-    if (!enhancedDto.salesAssistantQuickConfig) {
-      enhancedDto.salesAssistantQuickConfig = {
-        canQuote: true,
-        checkExternalAvailability: true,
-        impersonateHumanAssistant: false,
-        makeReservations: true,
-        provideIntroduction: true,
-        displayAssistantName: enhancedDto.name,
-        displayBusinessName: enhancedDto.name,
-        tone: AssistantTone.PROFESSIONAL,
-        pitchIntensity: PitchIntensity.NORMAL,
-        handoverSensitivity: HandoverSensitivity.DEFAULT,
-        preferredLanguageCode,
-      };
     }
 
     const createInput = enhancedDto as Omit<BusinessEntityDoc, '_id' | 'tenantId' | 'createdAt'>;

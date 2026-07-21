@@ -3,27 +3,29 @@ import { getLogger } from '@logtape/logtape';
 import { ObjectId } from 'mongodb';
 import { hasHandoverStorage, hasSystemLogStorage, IChatAdapter } from './inbox-adapters/chat-adapter.interface.js';
 import { ChannelInput } from './inbox-adapters/channel-inputs.js';
-import { SalesAssistantConversationState, SalesBusinessAssistant, SalesAssistantAgentRunResult } from '../../schemas/assistants/sales-assistants.schema.js';
+import { SalesAssistantConversationState, SalesAssistantAgentRunResult } from '../../schemas/assistants/sales-assistants.schema.js';
 import { RouterAction } from '../../schemas/assistants/sales-assistant-pipeline-steps.schema.js';
 import { ISkilledAgentRunContext } from '../../ai-agents/chat-reply-deepagent/sales-skills/sales-skill-channel-contexts.interfaces.js';
 import { UnifiedInboxChannelType, SkillNodeLoader } from '../../schemas/enums.schema.js';
 import { UnifiedConversationId } from '../../schemas/common.schema.js';
 import { LangchainInitModelConfigDoc } from '../../collections/byok.collections.js';
 import { SalesAssistantConversationStateDoc } from '../../collections/assistants.collections.js';
-import { SalesAssistantPipelineRunRecorderService } from '../observability/sales-assistant-pipeline-run-recorder.service.js';
-import { SalesAssistantConversationStateService } from './sales-assistant-conversation-state.service.js';
+import { PipelineRunRecorderService } from '../observability/sales-assistant-pipeline-run-recorder.service.js';
+import { ConversationStateService } from './sales-assistant-conversation-state.service.js';
 import { ChatbotAdapterRegistryService } from './unified-sales-assistant-chatbot-helpers/chatbot-adapter-registry.service.js';
-import { ChatbotPipelineSetupService } from './unified-sales-assistant-chatbot-helpers/chatbot-pipeline-setup.service.js';
+import { ChatbotPipelineSetupService, PipelineSetupContext } from './unified-sales-assistant-chatbot-helpers/chatbot-pipeline-setup.service.js';
 import { DeterministicRouterExecutorService } from './unified-sales-assistant-chatbot-helpers/deterministic-router-executor.service.js';
 import { DeterministicCallbackExecutorService } from './unified-sales-assistant-chatbot-helpers/deterministic-callback-executor.service.js';
 import { OrderExtractionPhaseService } from './unified-sales-assistant-chatbot-helpers/order-extraction-phase.service.js';
 import { AgentExecutionService } from './unified-sales-assistant-chatbot-helpers/agent-execution.service.js';
 import { AttachmentSendingService } from './unified-sales-assistant-chatbot-helpers/attachment-sending.service.js';
-import { SalesAssistantSkillsService } from '../../services/assistants/sales-assistant-skills.service.js';
+import { SkillsService } from '../../services/assistants/sales-assistant-skills.service.js';
+import type { BusinessEntityDoc } from '../../collections/businesses.collections.js';
 
 interface RunPipelineParams {
   adapter: IChatAdapter;
-  assistant: SalesBusinessAssistant;
+  businessEntity: BusinessEntityDoc;
+  environmentName: string;
   skilledAgentRunContext: ISkilledAgentRunContext;
   conversationId: UnifiedConversationId;
   tenantId: ObjectId;
@@ -50,8 +52,8 @@ interface RunPipelineParams {
  * Each phase is delegated to a dedicated single-responsibility service.
  */
 @injectable()
-export class UnifiedSalesAssistantChatbotService {
-  private readonly logger = getLogger(UnifiedSalesAssistantChatbotService.name);
+export class UnifiedChatbotService {
+  private readonly logger = getLogger(UnifiedChatbotService.name);
 
   constructor(
     private readonly adapterRegistry: ChatbotAdapterRegistryService,
@@ -61,9 +63,9 @@ export class UnifiedSalesAssistantChatbotService {
     private readonly callbackExecutor: DeterministicCallbackExecutorService,
     private readonly agentExecutionService: AgentExecutionService,
     private readonly attachmentSendingService: AttachmentSendingService,
-    private readonly conversationStateService: SalesAssistantConversationStateService,
-    private readonly runRecorder: SalesAssistantPipelineRunRecorderService,
-    private readonly domainService: SalesAssistantSkillsService,
+    private readonly conversationStateService: ConversationStateService,
+    private readonly runRecorder: PipelineRunRecorderService,
+    private readonly domainService: SkillsService,
   ) { }
 
   // в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
@@ -76,14 +78,15 @@ export class UnifiedSalesAssistantChatbotService {
   async processIncomingMessage(
     channelType: UnifiedInboxChannelType,
     tenantId: ObjectId,
-    assistantId: ObjectId,
+    businessEntityId: ObjectId,
+    environmentName: string,
     input: ChannelInput,
     abortSignal: AbortSignal,
   ): Promise<SalesAssistantAgentRunResult> {
-    this.logger.info(`Processing ${channelType} message for assistant ${assistantId}`);
+    this.logger.info(`Processing ${channelType} message for business entity ${businessEntityId}, env ${environmentName}`);
 
-    const setup = await this.pipelineSetupService.setupPipelineRun(channelType, tenantId, assistantId, input, abortSignal);
-    const { adapter, conversationId, assistantPipelineRunId, assistant, skilledAgentRunContext } = setup;
+    const setup = await this.pipelineSetupService.setupPipelineRun(channelType, tenantId, businessEntityId, environmentName, input, abortSignal);
+    const { adapter, conversationId, assistantPipelineRunId, businessEntity, skilledAgentRunContext } = setup;
 
     try {
       const runResult = await this.runPipeline({ ...setup, rawMessage: input.message });
@@ -91,11 +94,13 @@ export class UnifiedSalesAssistantChatbotService {
       await adapter.sendResponse(conversationId, runResult.messages, skilledAgentRunContext);
 
       if (runResult.attachmentsInstructionsIdsToSend && runResult.attachmentsInstructionsIdsToSend.length > 0) {
+        const salesAssistantQuickConfig = businessEntity.codeBase?.environments[environmentName]?.salesAssistantQuickConfig;
         await this.attachmentSendingService.sendAttachments(
           adapter,
           conversationId,
           runResult.attachmentsInstructionsIdsToSend,
-          assistant,
+          businessEntity,
+          salesAssistantQuickConfig!,
           skilledAgentRunContext,
           tenantId,
         );
@@ -143,31 +148,32 @@ export class UnifiedSalesAssistantChatbotService {
   async generateSilentSuggestionOnly(
     channelType: UnifiedInboxChannelType,
     tenantId: ObjectId,
-    assistantId: ObjectId,
+    businessEntityId: ObjectId,
+    environmentName: string,
     input: ChannelInput,
     abortSignal: AbortSignal,
   ): Promise<SalesAssistantAgentRunResult> {
-    this.logger.info(`Generating suggestion for assistant ${assistantId}`);
+    this.logger.info(`Generating suggestion for business entity ${businessEntityId}, env ${environmentName}`);
 
-    const setup = await this.pipelineSetupService.setupPipelineRun(channelType, tenantId, assistantId, input, abortSignal);
+    const setup = await this.pipelineSetupService.setupPipelineRun(channelType, tenantId, businessEntityId, environmentName, input, abortSignal);
 
     return this.runPipeline({ ...setup, rawMessage: input.message });
   }
 
   private async runPipeline(params: RunPipelineParams): Promise<SalesAssistantAgentRunResult> {
-    const { adapter, assistant, skilledAgentRunContext, conversationId, tenantId, conversationState, llmConfig, abortSignal, rawMessage } = params;
+    const { adapter, businessEntity, environmentName, skilledAgentRunContext, conversationId, tenantId, conversationState, llmConfig, abortSignal, rawMessage } = params;
     const pipelineStartTime = Date.now();
     const assistantPipelineRunId = skilledAgentRunContext.assistantPipelineRunId!;
 
-    const routerSkills = await this.domainService.loadSkillsByLockedBy(tenantId, assistant.businessEntityId, SkillNodeLoader.ROUTER);
-    const callbackSkills = await this.domainService.loadSkillsByLockedBy(tenantId, assistant.businessEntityId, SkillNodeLoader.CALLBACK);
+    const routerSkills = await this.domainService.loadSkillsByLockedBy(tenantId, businessEntity._id, SkillNodeLoader.ROUTER, environmentName);
+    const callbackSkills = await this.domainService.loadSkillsByLockedBy(tenantId, businessEntity._id, SkillNodeLoader.CALLBACK, environmentName);
 
     const orderParamsBefore = skilledAgentRunContext.conversationState?.latestCustomerOrderInputParameters
       ? { ...skilledAgentRunContext.conversationState?.latestCustomerOrderInputParameters }
       : {};
     await this.orderExtractionService.extract({
       skilledAgentRunContext,
-      assistant,
+      businessEntity,
       conversationId,
       tenantId,
       assistantPipelineRunId,
@@ -208,13 +214,12 @@ export class UnifiedSalesAssistantChatbotService {
     const routerProcessingResult = await this.processRouterActions(
       routerResult.actions,
       adapter,
-      assistant,
       skilledAgentRunContext,
       conversationId,
       tenantId,
     );
 
-    if (routerProcessingResult.handoverOccurred && !assistant.quickConfig?.notifyCustomerBeforeHandover) {
+    if (routerProcessingResult.handoverOccurred && !skilledAgentRunContext.salesAssistantQuickConfig?.notifyCustomerBeforeHandover) {
       await this.runRecorder.recordAfterRun(assistantPipelineRunId, [], [], true, routerResult.actions.find(a => a.type === 'handover')?.reason);
       await this.runRecorder.completeRun(assistantPipelineRunId, pipelineStartTime);
       return {
@@ -241,7 +246,7 @@ export class UnifiedSalesAssistantChatbotService {
         await adapter.storeHandoverEvent(conversationId, tenantId, true, 'system', 'Handover detected during message processing');
       }
 
-      if (!assistant.quickConfig?.notifyCustomerBeforeHandover) {
+      if (!skilledAgentRunContext.salesAssistantQuickConfig?.notifyCustomerBeforeHandover) {
         await this.runRecorder.recordAfterRun(assistantPipelineRunId, [], [], true, 'Handover detected during AI processing');
         await this.runRecorder.completeRun(assistantPipelineRunId, pipelineStartTime);
         return {
@@ -257,7 +262,7 @@ export class UnifiedSalesAssistantChatbotService {
     // в”Ђв”Ђ Phase 4: Deterministic Callbacks в”Ђв”Ђ
     const callbackStartTime = Date.now();
     const callbackResults = await this.callbackExecutor.execute({
-      assistant,
+      businessEntity,
       callbackSkills,
       orderInput,
       aiResponse: aiResponse.aiMessages.join('\n'),
@@ -307,7 +312,6 @@ export class UnifiedSalesAssistantChatbotService {
   private async processRouterActions(
     actions: RouterAction[],
     adapter: IChatAdapter,
-    assistant: SalesBusinessAssistant,
     skilledAgentRunContext: ISkilledAgentRunContext,
     conversationId: UnifiedConversationId,
     tenantId: ObjectId,

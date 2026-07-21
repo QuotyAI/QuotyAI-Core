@@ -3,14 +3,14 @@ import { ChannelInput, FacebookChannelInput } from './channel-inputs.js';
 import { BaseNativeInboxChatAdapter } from './base-native-inbox-chat.adapter.js';
 import { AdapterCapabilities, IHandoverStorage, ISystemLogStorage, IPrivateNoteStorage, IStatusChangeStorage } from './chat-adapter.interface.js';
 import { ISkilledAgentRunContext, IFacebookChannelContext } from '../../../ai-agents/chat-reply-deepagent/sales-skills/sales-skill-channel-contexts.interfaces.js';
-import { SalesBusinessAssistant } from '../../../schemas/assistants/sales-assistants.schema.js';
+import { BusinessEntityDoc } from '../../../collections/businesses.collections.js';
 import { FacebookSdkService } from '../../omnichannel/facebook/facebook-sdk.service.js';
 import { MessageDirection, NativeInboxChannelType, SenderTypeEnum, SendingMessageMode, MessageStatusEnum } from '../../../schemas/enums.schema.js';
 import { UnifiedInboxChannelType } from '../../../schemas/enums.schema.js';
 import { OmnichannelMessageAttachmentsService } from '../../omnichannel/shared/omnichannel-message-attachments.service.js';
 import { BusinessStorage } from '../../../storage/businesses/business-storage.js';
 import { BusinessEntityAttachmentsService } from '../../businesses/business-entity-attachments.service.js';
-import { SalesAssistantConversationStateService } from '../sales-assistant-conversation-state.service.js';
+import { ConversationStateService } from '../sales-assistant-conversation-state.service.js';
 import { LlmConversationHistoryMessage, UnifiedConversationId } from '../../../schemas/common.schema.js';
 import { UnifiedNativeInboxConversationService } from '../../omnichannel/unified-native-inbox-conversation.service.js';
 import { ConversationStorage } from '../../../storage/omnichannel/conversation-storage.js';
@@ -34,7 +34,7 @@ export class FacebookChatAdapter extends BaseNativeInboxChatAdapter implements I
     omnichannelMessageAttachmentsService: OmnichannelMessageAttachmentsService,
     businessEntityAttachmentsService: BusinessEntityAttachmentsService,
     businessStorage: BusinessStorage,
-    conversationStateManager: SalesAssistantConversationStateService,
+    conversationStateManager: ConversationStateService,
     unifiedConversationService: UnifiedNativeInboxConversationService,
     conversationStorage: ConversationStorage,
   ) {
@@ -59,7 +59,8 @@ export class FacebookChatAdapter extends BaseNativeInboxChatAdapter implements I
 
   async buildSkilledAgentRunContext(
     tenantId: ObjectId,
-    assistant: SalesBusinessAssistant,
+    businessEntity: BusinessEntityDoc,
+    environmentName: string,
     input: ChannelInput,
     llmConfig: LangchainInitModelConfigDoc,
     abortSignal: AbortSignal,
@@ -77,7 +78,8 @@ export class FacebookChatAdapter extends BaseNativeInboxChatAdapter implements I
 
     const baseContext = await this.createRunContextWithCommonFields(
       tenantId,
-      assistant,
+      businessEntity,
+      environmentName,
       conversationHistory,
       llmConfig,
       abortSignal,
@@ -170,7 +172,7 @@ export class FacebookChatAdapter extends BaseNativeInboxChatAdapter implements I
             },
           },
           conversationId.value,
-          { id: '', type: SenderTypeEnum.AI_SALES_ASSISTANT },
+          { id: '', type: SenderTypeEnum.AI_CHAT_AGENT },
           context.tenantId,
           channelContext.inbox?._id?.toString() ?? '',
           MessageDirection.OUTBOUND,
@@ -288,7 +290,7 @@ export class FacebookChatAdapter extends BaseNativeInboxChatAdapter implements I
           },
         },
         conversationId.value,
-        { id: '', type: SenderTypeEnum.AI_SALES_ASSISTANT },
+        { id: '', type: SenderTypeEnum.AI_CHAT_AGENT },
         context.tenantId,
         channelContext.inbox?._id?.toString() ?? '',
         MessageDirection.OUTBOUND,

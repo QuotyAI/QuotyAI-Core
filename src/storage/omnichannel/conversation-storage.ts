@@ -14,13 +14,13 @@ import {
 } from '../../collections/omnichannel.collections.js';
 import {
   AssistantRole,
+  BusinessCodeBaseEnvironmentName,
   InternalMessageType,
   MessageDirection,
   MessageStatusEnum,
   NativeInboxChannelType,
   NativeInboxStatus,
   SendingMessageMode,
-  AssistantSelectorStrategy,
 } from '../../schemas/enums.schema.js';
 import {
   ConversationAiAssignment,
@@ -242,7 +242,7 @@ export class ConversationStorage {
   async updateNativeInboxConversationHandover(
     tenantId: ObjectId,
     conversationId: ObjectId,
-    assistantId: ObjectId,
+    businessEntityId: ObjectId,
     assistantRole: AssistantRole,
     handoverData: HandoverDataDoc,
   ): Promise<void> {
@@ -268,10 +268,9 @@ export class ConversationStorage {
     const sendingMessageMode = existingAssignment?.sendingMessageMode || SendingMessageMode.SILENT;
 
     const updatedAssignment = {
-      assistantSelectorStrategy: existingAssignment?.assistantSelectorStrategy || AssistantSelectorStrategy.DYNAMIC_LATEST,
-      assistantId,
+      businessEntityId: existingAssignment?.businessEntityId || inbox.businessEntityId,
+      environmentName: existingAssignment?.environmentName || BusinessCodeBaseEnvironmentName.LIVE,
       assistantRole,
-      businessEntityId: inbox.businessEntityId,
       sendingMessageMode,
       handover: handoverData,
     };
@@ -929,16 +928,6 @@ export class ConversationStorage {
       return { success: false, error: 'Inbox not found' };
     }
     return { success: true };
-  }
-
-  async getInboxesByAssistantId(assistantId: string, tenantId: ObjectId): Promise<NativeInboxDoc[]> {
-    return this.db.nativeInboxCollection
-      .find({
-        tenantId,
-        deletedAt: { $exists: false },
-        'defaultAiReplyAssistantAssignment.assistantId': assistantId,
-      })
-      .toArray();
   }
 
   async getInboxesByBusinessEntityId(businessEntityId: ObjectId, tenantId: ObjectId): Promise<NativeInboxDoc[]> {

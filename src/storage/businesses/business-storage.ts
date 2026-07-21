@@ -280,26 +280,6 @@ export class BusinessStorage {
     );
   }
 
-  async updateBusinessEntitySalesAssistantQuickConfig(
-    businessEntityTenantId: ObjectId,
-    businessEntityId: ObjectId,
-    updatedBusinessEntityQuickConfig: any,
-  ): Promise<BusinessEntityDoc | null> {
-    return this.businessEntitiesCollection.findOneAndUpdate(
-      {
-        _id: businessEntityId,
-        ...this.getActiveBusinessEntityFilter(businessEntityTenantId),
-      },
-      {
-        $set: {
-          salesAssistantQuickConfig: updatedBusinessEntityQuickConfig,
-          updatedAt: new Date(),
-        },
-      },
-      { returnDocument: 'after' },
-    );
-  }
-
   async updateBusinessEntityManagementConfig(
     businessEntityTenantId: ObjectId,
     businessEntityId: ObjectId,
@@ -312,7 +292,7 @@ export class BusinessStorage {
       },
       {
         $set: {
-          managementConfig: updatedBusinessEntityManagementConfig,
+          managementAssistantConfig: updatedBusinessEntityManagementConfig,
           updatedAt: new Date(),
         },
       },

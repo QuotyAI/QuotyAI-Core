@@ -80,7 +80,6 @@ interface CreateOverrideData {
   llmModelConfigIds: ObjectId[];
   selectionStrategy: LlmSelectionStrategy;
   agentId?: string;
-  assistantId?: ObjectId;
   conversationId?: string;
   inboxId?: string;
   businessEntityId?: ObjectId;
@@ -91,7 +90,7 @@ interface CreateOverrideData {
 const PROVIDER_TEST_TIMEOUT_MS = 10_000;
 
 const DECISION_MATRICES: Record<LLMProcessType, LLMOverrideLevel[]> = {
-  [LLMProcessType.SALES_ASSISTANT]: [
+  [LLMProcessType.CHAT_AGENT]: [
     LLMOverrideLevel.CONVERSATION,
     LLMOverrideLevel.INBOX,
     LLMOverrideLevel.BUSINESS_ENTITY,
@@ -365,7 +364,6 @@ export class LlmConfigService {
       llmModelConfigIds: data.llmModelConfigIds,
       selectionStrategy: data.selectionStrategy,
       agentId: data.agentId,
-      assistantId: data.assistantId,
       conversationId: data.conversationId,
       inboxId: data.inboxId,
       businessEntityId: data.businessEntityId,
@@ -382,7 +380,6 @@ export class LlmConfigService {
       llmModelConfigIds: data.llmModelConfigIds,
       selectionStrategy: data.selectionStrategy,
       agentId: data.agentId,
-      assistantId: data.assistantId,
       conversationId: data.conversationId,
       inboxId: data.inboxId,
       businessEntityId: data.businessEntityId,
@@ -524,7 +521,7 @@ export class LlmConfigService {
     this.logger.info('Creating tenant-level default overrides for first model config', { tenantId, modelConfigId });
 
     const processTypes = [
-      LLMProcessType.SALES_ASSISTANT,
+      LLMProcessType.CHAT_AGENT,
       LLMProcessType.MANAGEMENT_AGENT,
       LLMProcessType.CODING_AGENT,
     ];

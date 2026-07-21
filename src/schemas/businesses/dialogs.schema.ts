@@ -107,7 +107,6 @@ export const PlaygroundDialogSchema = z.object({
     _id: MongoDbIdParamSchema.meta({ description: 'Playground dialog ID' }),
     tenantId: MongoDbIdParamSchema.meta({ description: 'Tenant ID' }),
     businessEntityId: MongoDbIdParamSchema.meta({ description: 'Business entity ID' }),
-    assistantId: MongoDbIdParamSchema.optional().meta({ description: 'Assistant ID' }),
     name: z.string().meta({ description: 'Dialog name' }),
     description: z.string().optional().meta({ description: 'Dialog description' }),
     messages: z.array(LlmConversationHistoryMessageSchema).meta({ description: 'Dialog messages' }),
@@ -120,7 +119,6 @@ export const PlaygroundDialogSchema = z.object({
  */
 export const CreatePlaygroundDialogSchema = z.object({
     businessEntityId: z.string().meta({ description: 'Business entity ID' }),
-    assistantId: z.string().optional().meta({ description: 'Assistant ID' }),
     name: z.string().meta({ description: 'Dialog name' }),
     description: z.string().optional().meta({ description: 'Dialog description' }),
     messages: z.array(LlmConversationHistoryMessageSchema).meta({ description: 'Dialog messages' }),
@@ -140,7 +138,6 @@ export const UpdatePlaygroundDialogSchema = z.object({
  */
 export const GetPlaygroundDialogsQuerySchema = z.object({
     businessEntityId: z.string().optional().meta({ description: 'Filter by business entity ID' }),
-    assistantId: z.string().optional().meta({ description: 'Filter by assistant ID' }),
     name: z.string().optional().meta({ description: 'Filter by name' }),
     limit: z.number().optional().meta({ description: 'Maximum number of results' }),
     skip: z.number().optional().meta({ description: 'Number of results to skip' }),

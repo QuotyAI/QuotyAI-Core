@@ -10,6 +10,7 @@ import { BusinessEntityManagementConfigSchema, NotificationReceiverSettingsSchem
  */
 export const BusinessCodeBaseEnvironmentHeadSchema = z.object({
     currentGenerationId: MongoDbIdParamSchema.meta({ description: 'Current generation ID' }),
+    salesAssistantQuickConfig: SalesAssistantQuickConfigSchema.optional().meta({ description: 'Environment-specific sales assistant quick config' }),
     lockThreadId: z.string().optional().meta({ description: 'Thread holding the advisory lock' }),
     lockAcquiredAt: z.date().optional().meta({ description: 'When the lock was acquired' }),
 }).strip().meta({ ref: 'BusinessCodeBaseEnvironmentHead' });
@@ -30,8 +31,7 @@ export const BusinessEntitySchema = z.object({
     currency: CurrencySchema.optional().meta({ description: 'Currency code' }),
     timezone: z.string().optional().meta({ description: 'Timezone' }),
     customAttributes: z.record(z.string(), z.unknown()).optional().meta({ description: 'Custom user-defined attributes (e.g. allow_discounts, max_order_limit)' }),
-    salesAssistantQuickConfig: SalesAssistantQuickConfigSchema.optional().meta({ description: 'Sales assistant quick config' }),
-    managementConfig: BusinessEntityManagementConfigSchema.optional().meta({ description: 'Management config' }),
+    managementAssistantConfig: BusinessEntityManagementConfigSchema.optional().meta({ description: 'Management assistant config' }),
     notificationSettings: z.array(NotificationReceiverSettingsSchema).optional().meta({ description: 'Notification settings' }),
     codeBase: BusinessCodeBaseHeadSchema.optional().meta({ description: 'Code base environment pointers' }),
     skillsPrimaryLanguageCode: SkillLanguageSchema.meta({ description: 'Primary ISO 639-1 language code for the business skills. Must be set before the first skill can be created.' }),
@@ -51,7 +51,6 @@ export const CreateBusinessEntitySchema = z.object({
     currencyCode: CurrencySchema.optional().meta({ description: 'Currency code' }),
     timezone: z.string().optional().meta({ description: 'Timezone' }),
     customAttributes: z.record(z.string(), z.unknown()).optional().meta({ description: 'Custom user-defined attributes (e.g. allow_discounts, max_order_limit)' }),
-    salesAssistantQuickConfig: SalesAssistantQuickConfigSchema.optional().meta({ description: 'Sales assistant quick config' }),
     skillsPrimaryLanguageCode: SkillLanguageSchema.meta({ description: 'Primary ISO 639-1 language code for the business skills.' }),
     skillsSecondaryLanguageCodes: z.array(SkillLanguageSchema).optional().meta({ description: 'Additional ISO 639-1 target language codes for skills (translations).' }),
 }).meta({ ref: 'CreateBusinessEntity' });
@@ -96,13 +95,6 @@ export const UpdateBusinessEntityLanguagesSchema = z.object({
 }).meta({ ref: 'UpdateBusinessEntityLanguages' });
 
 /**
- * Update Business Entity Sales Assistant Config request schema
- */
-export const UpdateBusinessEntitySalesAssistantQuickConfigSchema = z.object({
-    salesAssistantQuickConfig: SalesAssistantQuickConfigSchema,
-}).meta({ ref: 'UpdateBusinessEntitySalesAssistantQuickConfig' });
-
-/**
  * Update Business Entity Custom Attributes request schema
  */
 export const UpdateBusinessEntityCustomAttributesSchema = z.object({
@@ -137,7 +129,6 @@ export type UpdateBusinessEntityIndustries = z.infer<typeof UpdateBusinessEntity
 export type UpdateBusinessEntityCurrencies = z.infer<typeof UpdateBusinessEntityCurrenciesSchema>;
 export type UpdateBusinessEntityTimezone = z.infer<typeof UpdateBusinessEntityTimezoneSchema>;
 export type UpdateBusinessEntityLanguages = z.infer<typeof UpdateBusinessEntityLanguagesSchema>;
-export type UpdateBusinessEntitySalesAssistantQuickConfig = z.infer<typeof UpdateBusinessEntitySalesAssistantQuickConfigSchema>;
 export type UpdateBusinessEntityCustomAttributes = z.infer<typeof UpdateBusinessEntityCustomAttributesSchema>;
 export type BusinessEntitySummary = z.infer<typeof BusinessEntitySummarySchema>;
 export type BusinessEntityCurrency = z.infer<typeof BusinessEntityCurrencySchema>;

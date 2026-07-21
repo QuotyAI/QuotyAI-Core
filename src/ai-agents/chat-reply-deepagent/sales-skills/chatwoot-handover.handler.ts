@@ -3,9 +3,6 @@ import { getLogger } from '@logtape/logtape';
 import { HandoverRequestDoc } from '../../../collections/omnichannel.collections.js';
 import { ChatwootMessageService } from '../../../services/omnichannel/chatwoot/chatwoot-message.service.js';
 import { ChatwootPrivateNoteCategory } from "../../../schemas/enums.schema.js";
-import { ManagementAssistantStorage } from '../../../storage/assistants/management-assistant-storage.js';
-import { ManagementBusinessAssistantSchema } from '../../../schemas/assistants/management-assistants.schema.js';
-import { ObjectId } from 'mongodb';
 import { ChatwootInboxBridgeService } from '../../../services/omnichannel/chatwoot/chatwoot-inbox-bridge.service.js';
 import { ISkilledAgentRunContext } from './sales-skill-channel-contexts.interfaces.js';
 import { ExternalChatwootInboxBridge } from '../../../schemas/omnichannel/chatwoot.schema.js';
@@ -17,7 +14,6 @@ export class ChatwootHandoverHandler {
 
     constructor(
         private readonly chatwootMessageService: ChatwootMessageService,
-        private readonly managementAssistantStorage: ManagementAssistantStorage,
         private readonly chatwootInboxBridgeService: ChatwootInboxBridgeService
     ) { }
 
@@ -46,19 +42,15 @@ export class ChatwootHandoverHandler {
                 ChatwootPrivateNoteCategory.HANDOVER
             );
 
-            // Send notification to handover event receivers if management assistant is configured
+            // Send notification to handover event receivers if configured on the business entity
             try {
-                const managementAssistantDoc = await this.managementAssistantStorage.findManagementAssistantByBusinessEntityId(
-                    new ObjectId(context.businessEntity._id!.toString()),
-                    context.tenantId
-                );
-                const managementAssistant = managementAssistantDoc ? ManagementBusinessAssistantSchema.parse(managementAssistantDoc) : null;
+                const managementConfig = context.businessEntity.managementAssistantConfig;
 
-                if (managementAssistant?.managementConfigSnapshot?.notifyHandoverEvents &&
-                    managementAssistant.managementConfigSnapshot.handoverEventReceivers?.length) {
+                if (managementConfig?.notifyHandoverEvents &&
+                    managementConfig.handoverEventReceivers?.length) {
 
                     // Send notification to each handover event receiver
-                    for (const hanoverNotificationReceiver of managementAssistant.managementConfigSnapshot.handoverEventReceivers) {
+                    for (const hanoverNotificationReceiver of managementConfig.handoverEventReceivers) {
                         try {
                             // Find the chatwoot inbox bridge
                             const managementHandoverInboxBridge = await this.chatwootInboxBridgeService.findOneChatwootInboxBridge(hanoverNotificationReceiver.inboxBridgeId, context.tenantId);

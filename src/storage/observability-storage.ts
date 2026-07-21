@@ -13,7 +13,6 @@ import { Run } from '@langchain/core/tracers/base';
 export interface CreatePipelineRunInput {
   tenantId: ObjectId;
   businessEntityId: ObjectId;
-  assistantId: ObjectId;
   conversationId?: UnifiedConversationId;
   channelType?: UnifiedInboxChannelType;
   customerMessage?: string;
@@ -64,7 +63,6 @@ export class ObservabilityStorage {
       _id: new ObjectId(),
       tenantId: input.tenantId,
       businessEntityId: input.businessEntityId,
-      assistantId: input.assistantId,
       conversationId: input.conversationId,
       channelType: input.channelType,
       customerMessage: input.customerMessage,
@@ -73,16 +71,16 @@ export class ObservabilityStorage {
       phases: input.phases,
       createdAt: new Date(),
     };
-    await this.db.salesAssistantRunsCollection.insertOne(doc);
+    await this.db.pipelineRunsCollection.insertOne(doc);
     return doc;
   }
 
   async findPipelineRunById(id: ObjectId): Promise<SalesAssistantPipelineRunDoc | null> {
-    return this.db.salesAssistantRunsCollection.findOne({ _id: id, deletedAt: { $exists: false } });
+    return this.db.pipelineRunsCollection.findOne({ _id: id, deletedAt: { $exists: false } });
   }
 
   async findPipelineRunsByTenant(tenantId: ObjectId, limit: number = 50, offset: number = 0): Promise<SalesAssistantPipelineRunDoc[]> {
-    return this.db.salesAssistantRunsCollection
+    return this.db.pipelineRunsCollection
       .find({ tenantId, deletedAt: { $exists: false } })
       .sort({ createdAt: -1 })
       .skip(offset)
@@ -90,15 +88,15 @@ export class ObservabilityStorage {
       .toArray();
   }
 
-  async findPipelineRunsByAssistantId(assistantId: ObjectId): Promise<SalesAssistantPipelineRunDoc[]> {
-    return this.db.salesAssistantRunsCollection
-      .find({ assistantId, deletedAt: { $exists: false } })
+  async findPipelineRunsByBusinessEntityId(businessEntityId: ObjectId): Promise<SalesAssistantPipelineRunDoc[]> {
+    return this.db.pipelineRunsCollection
+      .find({ businessEntityId, deletedAt: { $exists: false } })
       .sort({ createdAt: -1 })
       .toArray();
   }
 
   async updatePipelineRun(id: ObjectId, updates: Partial<SalesAssistantPipelineRunDoc>): Promise<boolean> {
-    const result = await this.db.salesAssistantRunsCollection.updateOne(
+    const result = await this.db.pipelineRunsCollection.updateOne(
       { _id: id, deletedAt: { $exists: false } },
       { $set: { ...updates, completedAt: updates.status === 'completed' || updates.status === 'failed' ? new Date() : undefined } },
     );
@@ -153,14 +151,14 @@ export class ObservabilityStorage {
   // ── Pipeline Run extensions ────────────────────────────
 
   async completePipelineRun(runId: ObjectId, totalDurationMs: number): Promise<void> {
-    await this.db.salesAssistantRunsCollection.updateOne(
+    await this.db.pipelineRunsCollection.updateOne(
       { _id: runId, deletedAt: { $exists: false } },
       { $set: { status: 'completed', totalDurationMs, completedAt: new Date() } },
     );
   }
 
   async failPipelineRun(runId: ObjectId, error: string, totalDurationMs: number): Promise<void> {
-    await this.db.salesAssistantRunsCollection.updateOne(
+    await this.db.pipelineRunsCollection.updateOne(
       { _id: runId, deletedAt: { $exists: false } },
       {
         $set: {
@@ -184,7 +182,7 @@ export class ObservabilityStorage {
 
   async updatePipelineRunPhase(runId: ObjectId, phaseName: string, phaseData: Record<string, unknown>): Promise<void> {
     const updateKey = `phases.${phaseName}`;
-    await this.db.salesAssistantRunsCollection.updateOne(
+    await this.db.pipelineRunsCollection.updateOne(
       { _id: runId, deletedAt: { $exists: false } },
       { $set: { [updateKey]: phaseData } },
     );
@@ -233,7 +231,7 @@ export class ObservabilityStorage {
       },
     ];
 
-    const [stats] = await this.db.salesAssistantRunsCollection.aggregate(pipeline).toArray();
+    const [stats] = await this.db.pipelineRunsCollection.aggregate(pipeline).toArray();
     return stats || null;
   }
 
@@ -262,7 +260,7 @@ export class ObservabilityStorage {
   // ── Soft delete extensions ─────────────────────────────
 
   async softDeletePipelineRun(tenantId: ObjectId, runId: ObjectId): Promise<boolean> {
-    const result = await this.db.salesAssistantRunsCollection.updateOne(
+    const result = await this.db.pipelineRunsCollection.updateOne(
       { _id: runId, tenantId },
       { $set: { deletedAt: new Date() } },
     );
@@ -270,7 +268,7 @@ export class ObservabilityStorage {
   }
 
   async softDeletePipelineRunsByConversation(tenantId: ObjectId, conversationId: string): Promise<number> {
-    const result = await this.db.salesAssistantRunsCollection.updateMany(
+    const result = await this.db.pipelineRunsCollection.updateMany(
       {
         tenantId,
         'conversationId.value': conversationId,
@@ -294,7 +292,7 @@ export class ObservabilityStorage {
     if (options.before) {
       query.createdAt = { $lt: options.before };
     }
-    return this.db.salesAssistantRunsCollection
+    return this.db.pipelineRunsCollection
       .find(query)
       .sort({ createdAt: -1 })
       .limit(options.limit || 50)
@@ -314,27 +312,7 @@ export class ObservabilityStorage {
     if (options.before) {
       query.createdAt = { $lt: options.before };
     }
-    return this.db.salesAssistantRunsCollection
-      .find(query)
-      .sort({ createdAt: -1 })
-      .limit(options.limit || 50)
-      .toArray();
-  }
-
-  async findPipelineRunsByAssistantWithOptions(
-    tenantId: ObjectId,
-    assistantId: ObjectId,
-    options: { limit?: number; before?: Date } = {},
-  ): Promise<SalesAssistantPipelineRunDoc[]> {
-    const query: Record<string, unknown> = {
-      tenantId,
-      assistantId,
-      deletedAt: { $exists: false },
-    };
-    if (options.before) {
-      query.createdAt = { $lt: options.before };
-    }
-    return this.db.salesAssistantRunsCollection
+    return this.db.pipelineRunsCollection
       .find(query)
       .sort({ createdAt: -1 })
       .limit(options.limit || 50)
@@ -383,14 +361,14 @@ export class ObservabilityStorage {
     return cursor.toArray();
   }
 
-  async findObservabilityRunsByAssistantId(
+  async findObservabilityRunsByBusinessEntityId(
     tenantId: ObjectId,
-    assistantId: ObjectId,
+    businessEntityId: ObjectId,
     options?: { limit?: number; before?: Date },
   ): Promise<LangchainObservabilityRunDoc[]> {
     const filter: Record<string, unknown> = {
       tenantId,
-      assistantId,
+      businessEntityId,
       deletedAt: { $exists: false },
     };
     if (options?.before) {

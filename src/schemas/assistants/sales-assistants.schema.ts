@@ -30,61 +30,6 @@ export const SalesAssistantQuickConfigSchema = z.object({
 }).meta({ ref: 'SalesAssistantQuickConfig' });
 
 /**
- * Sales Business Assistant schema
- */
-export const SalesBusinessAssistantSchema = z.object({
-    _id: MongoDbIdParamSchema.meta({ description: 'Sales Business Assistant ID' }),
-    tenantId: MongoDbIdParamSchema.meta({ description: 'Tenant ID' }),
-    businessEntityId: MongoDbIdParamSchema.meta({ description: 'Business Entity ID' }),
-    name: z.string().meta({ description: 'Assistant name' }),
-    description: z.string().optional().meta({ description: 'Assistant description' }),
-    codeBaseEnvironment: z.string().optional().meta({ description: 'Code base environment to resolve skills from (e.g. "live", "next"). Defaults to "live".' }),
-    buildId: MongoDbIdParamSchema.optional().meta({ description: 'Build run ID for this assistant' }),
-    quickConfig: SalesAssistantQuickConfigSchema.meta({ description: 'Sales assistant quick configuration' }),
-    isActive: z.boolean().meta({ description: 'Whether assistant is active' }),
-    createdAt: z.date().meta({ description: 'Creation date' }),
-    updatedAt: z.date().optional().meta({ description: 'Update date' }),
-    deletedAt: z.date().optional().meta({ description: 'Deletion date' }),
-}).strip().meta({ ref: 'SalesBusinessAssistant' });
-
-/**
- * Build Sales Business Assistant request schema
- */
-export const BuildSalesBusinessAssistantSchema = z.object({
-    inboxBridgeIds: z.array(z.string()).optional().meta({ description: 'Optional list of Chatwoot Inbox Bridge IDs to reassign to the newly created assistant' }),
-    assistantName: z.string().optional().meta({ description: 'Optional assistant display name to set for the newly created assistant' }),
-    forceSchemaRegeneration: z.boolean().optional().meta({ description: 'Whether to force regeneration of schemas regardless of fact updates' }),
-}).meta({ ref: 'BuildSalesBusinessAssistant' });
-
-/**
- * Clone Sales Business Assistant request schema
- */
-export const CloneSalesBusinessAssistantSchema = z.object({
-    name: z.string().optional().meta({ description: 'Optional name for the cloned assistant. Defaults to "Copy of {original name}"' }),
-}).meta({ ref: 'CloneSalesBusinessAssistant' });
-
-/**
- * Update Sales Business Assistant Name request schema
- */
-export const UpdateSalesBusinessAssistantNameSchema = z.object({
-    name: z.string().min(1).meta({ description: 'The new name for the sales business assistant' }),
-}).meta({ ref: 'UpdateSalesBusinessAssistantName' });
-
-/**
- * Update Sales Business Assistant User Config request schema
- */
-export const UpdateSalesBusinessAssistantUserConfigSchema = z.object({
-    quickConfig: SalesAssistantQuickConfigSchema.meta({ description: 'User configuration for the sales business assistant' }),
-}).meta({ ref: 'UpdateSalesBusinessAssistantUserConfig' });
-
-/**
- * Update Sales Assistant IsActive request schema
- */
-export const UpdateSalesAssistantIsActiveSchema = z.object({
-    isActive: z.boolean().meta({ description: 'Whether the assistant is active' }),
-}).meta({ ref: 'UpdateSalesAssistantIsActive' });
-
-/**
  * Create Sales Assistant Instruction request schema
  */
 export const CreateSalesAssistantInstructionSchema = z.object({
@@ -126,13 +71,6 @@ export const SalesAssistantInstructionSchema = z.object({
     deletedAt: z.date().optional().meta({ description: 'Deletion date', format: 'date-time' }),
 }).strip().meta({ ref: 'SalesAssistantInstruction' });
 
-export type SalesAssistantQuickConfig = z.infer<typeof SalesAssistantQuickConfigSchema>;
-export type SalesBusinessAssistant = z.infer<typeof SalesBusinessAssistantSchema>;
-export type BuildSalesBusinessAssistant = z.infer<typeof BuildSalesBusinessAssistantSchema>;
-export type CloneSalesBusinessAssistant = z.infer<typeof CloneSalesBusinessAssistantSchema>;
-export type UpdateSalesBusinessAssistantName = z.infer<typeof UpdateSalesBusinessAssistantNameSchema>;
-export type UpdateSalesBusinessAssistantUserConfig = z.infer<typeof UpdateSalesBusinessAssistantUserConfigSchema>;
-export type UpdateSalesAssistantIsActive = z.infer<typeof UpdateSalesAssistantIsActiveSchema>;
 export type CreateSalesAssistantInstruction = z.infer<typeof CreateSalesAssistantInstructionSchema>;
 export type UpdateSalesAssistantInstruction = z.infer<typeof UpdateSalesAssistantInstructionSchema>;
 export type SalesAssistantInstructionDto = z.infer<typeof SalesAssistantInstructionSchema>;

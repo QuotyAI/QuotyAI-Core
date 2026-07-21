@@ -14,7 +14,6 @@ export const ProcessSalesAssistantPlaygroundMessageRequestSchema = z.object({
 }).meta({ ref: 'ProcessSalesAssistantMessageRequest' });
 
 export const GenerateDemoConversationRequestSchema = z.object({
-    assistantId: MongoDbIdParamSchema.meta({ description: 'Sales Assistant ID' }),
     businessEntityId: MongoDbIdParamSchema.meta({ description: 'Business Entity ID' }),
     scenario: z.string().optional().meta({ description: 'Scenario description' }),
 }).meta({ ref: 'GenerateDemoConversationRequest' });
@@ -35,7 +34,7 @@ export const DebugPipelineResponseSchema = z.object({
     durationMs: z.number(),
 }).meta({ ref: 'DebugPipelineResponse' });
 
-export type ProcessSalesAssistantMessageRequest = z.infer<typeof ProcessSalesAssistantPlaygroundMessageRequestSchema>;
+export type ProcessSalesAssistantPlaygroundMessageRequest = z.infer<typeof ProcessSalesAssistantPlaygroundMessageRequestSchema>;
 export type GenerateDemoConversationRequest = z.infer<typeof GenerateDemoConversationRequestSchema>;
 export type GenerateDemoConversationResponse = z.infer<typeof GenerateDemoConversationResponseSchema>;
 export type DebugPipelineRequest = z.infer<typeof DebugPipelineRequestSchema>;

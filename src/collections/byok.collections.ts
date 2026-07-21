@@ -48,7 +48,6 @@ export interface LlmModelConfigDoc {
 // Matches the decision matrix stack: conversationId (CONVERSATION), inboxId (INBOX), businessEntityId (BUSINESS_ENTITY)
 
 export interface OverrideContext {
-  assistantId?: ObjectId;
   conversationId?: string;
   inboxId?: string;
   businessEntityId?: ObjectId;
@@ -60,7 +59,6 @@ export interface OverrideFilter {
   processType?: LLMProcessType;
   agentId?: LLMAgentId;
   level?: LLMOverrideLevel;
-  assistantId?: ObjectId;
   conversationId?: string;
   inboxId?: string;
   businessEntityId?: ObjectId;
@@ -73,7 +71,6 @@ export interface LlmConfigOverrideDoc {
   tenantId: ObjectId;
   processType: LLMProcessType;
   agentId?: string; // LLMAgentId - specific agent (optional)
-  assistantId?: ObjectId; // Reference to assistant (optional)
   level: LLMOverrideLevel;
 
   // Context-specific IDs (replaces referenceId)

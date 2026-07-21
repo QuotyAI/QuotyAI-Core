@@ -4,10 +4,11 @@ import { ObjectId } from 'mongodb';
 import { ConversationStorage } from '../../../storage/omnichannel/conversation-storage.js';
 import { TelegramChannelLifecycleService } from './telegram-channel-lifecycle.service.js';
 import { TelegramSdkService } from './telegram-sdk.service.js';
-import { UnifiedSalesAssistantChatbotService } from '../../assistants/unified-sales-assistant-chatbot.service.js';
+import { UnifiedChatbotService } from '../../assistants/unified-sales-assistant-chatbot.service.js';
 import { TelegramChannelInput } from '../../assistants/inbox-adapters/channel-inputs.js';
 import { eventBus } from '../../event-bus.js';
 import { OmnichannelMessageAttachmentsService, RawAttachment, NativeInboxMessageAttachment } from '../shared/omnichannel-message-attachments.service.js';
+import { BusinessCodeBaseEnvironmentName } from '../../../schemas/enums.schema.js';
 import {
   SendTelegramMessageResult,
   TelegramWebhookMessage,
@@ -35,7 +36,7 @@ export class TelegramConversationWorkflowService {
     private readonly channelLifecycleService: TelegramChannelLifecycleService,
     private readonly sdkService: TelegramSdkService,
     private readonly attachmentService: OmnichannelMessageAttachmentsService,
-    private readonly chatbotService: UnifiedSalesAssistantChatbotService,
+    private readonly chatbotService: UnifiedChatbotService,
     private readonly llmConfigService: LlmConfigService
   ) { }
 
@@ -656,7 +657,8 @@ export class TelegramConversationWorkflowService {
       await this.chatbotService.processIncomingMessage(
         NativeInboxChannelType.TELEGRAM,
         tenantId,
-        new ObjectId(conversation.aiReplyAssistantAssignment!.assistantId),
+        new ObjectId(conversation.aiReplyAssistantAssignment!.businessEntityId),
+        conversation.aiReplyAssistantAssignment!.environmentName || BusinessCodeBaseEnvironmentName.LIVE,
         channelInput,
         abortController.signal,
       );
@@ -697,7 +699,7 @@ export class TelegramConversationWorkflowService {
   ): Promise<NativeInboxMessageAttachment[]> {
     if (rawAttachments.length > 0) {
       const llmConfig = await this.llmConfigService.resolve({
-        processType: LLMProcessType.SALES_ASSISTANT,
+        processType: LLMProcessType.CHAT_AGENT,
         tenantId,
         context: {
           conversationId,

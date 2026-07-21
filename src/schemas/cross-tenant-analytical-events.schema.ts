@@ -41,7 +41,6 @@ const InboxConnectedPayloadSchema = z.object({
  * Assistant Deployed event payload
  */
 const AssistantDeployedPayloadSchema = z.object({
-  assistantId: z.string().meta({ description: 'ID of the deployed assistant' }),
   name: z.string().meta({ description: 'Name of the assistant' }),
   businessEntityId: z.string().meta({ description: 'Business entity ID the assistant belongs to' }),
 }).meta({ ref: 'AssistantDeployedPayload' });

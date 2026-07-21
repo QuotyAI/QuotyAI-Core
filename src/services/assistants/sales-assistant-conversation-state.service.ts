@@ -7,8 +7,8 @@ import { QuoteResult } from '../../collections/common.collections.js';
 import { UnifiedConversationId } from '../../schemas/common.schema.js';
 
 @injectable()
-export class SalesAssistantConversationStateService {
-  private readonly logger = getLogger(SalesAssistantConversationStateService.name);
+export class ConversationStateService {
+  private readonly logger = getLogger(ConversationStateService.name);
 
   constructor(
     private readonly assistantStorage: AssistantStorage

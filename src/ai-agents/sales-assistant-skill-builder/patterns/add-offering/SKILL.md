@@ -11,46 +11,30 @@ description: Add a new service or product to the offerings catalog. Use when the
 - Read `/offerings/reference.md` to see existing offerings
 - Check if the offering already exists (avoid duplicates)
 
-### 2. Edit reference file
-Edit `/offerings/reference.md` to add the new offering following the template structure. Each offering should include:
-- Name
-- Price (with currency)
-- Category
-- Duration (if applicable)
-- Available add-ons (if applicable)
-- Description
+### 2. Edit knowledge doc
+Use `update_kb` to edit `/offerings/reference.md` (mode: edit or write).
+Each offering should include name, price, category, duration (if applicable), add-ons, description.
 
-### 3. Version and cascade
-After editing the reference:
-1. Determine semver bump: **MINOR** (new offering added)
-2. Call `update_skill_version({ skillName: "offerings", version: "X.Y.Z", dependencies: {} })`
-3. Check returned stale skills list
-4. If stale skills exist, write code interpreter code to regenerate them:
-
-```javascript
-// Read updated reference
-const ref = await tools.readSkillFile({ filePath: "/offerings/reference.md" });
-
-// Generate offerings schema
-const schema = await tools.generateOfferingsSchema({ factsAboutBusiness: ref });
-await tools.writeSkillFile({ filePath: "/offerings/schema/schema.json", content: schema });
-
-// Check cascade
-const stale = await tools.detectStaleSkills({ changedSkill: "offerings", newVersion: "NEW_VERSION" });
-
-// Regenerate stale skills in dependency order
-for (const skill of stale) {
-  // Read dependencies, generate code, write output
-}
-
-// Mark clean and validate
-await tools.markSkillsClean({ skillNames: ["offerings", ...stale] });
-const status = await tools.validateCommit();
-status;
+```
+update_kb({
+  filePath: "/offerings/reference.md",
+  mode: "edit",
+  oldString: "...",
+  newString: "...",
+  changeType: "minor"
+})
 ```
 
+Also update pricing facts if needed (`/pricing-rules/reference.md`, changeType: minor).
+
+### 3. Sync generated code
+After **all** planned knowledge edits for this turn:
+1. `get_skill_status` — confirm dirty skills
+2. Call `task` with subagent_type `skill-code-generator` and a description listing changed skills + dirty set
+3. Do not hand-write schema.json or function.js
+
 ### 4. Validate and commit
-- Call `validate_commit()` to check readiness
-- Show diff to user
+- Confirm subagent result is `satisfied`
+- Show summary to user
 - Ask "Ready to commit?"
-- User confirms → seal staging area into generation
+- User confirms → `commit_changes`

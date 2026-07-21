@@ -11,12 +11,16 @@ import type {
   BusinessCodeBaseEnvironmentHeadDoc,
   FileVersionEntry,
 } from '../../collections/business-code-base.collections.js';
+import type { SalesAssistantQuickConfigDoc } from '../../collections/assistants.collections.js';
 import {
   BusinessCodeBaseGenerationState,
   BusinessCodeBaseStagingAreaState,
   BusinessCodeBaseEnvironmentEventAction,
   BusinessCodeBaseEnvironmentName,
   BusinessCodeBaseFileChangeAction,
+  AssistantTone,
+  PitchIntensity,
+  HandoverSensitivity,
 } from '../../schemas/enums.schema.js';
 import type {
   BusinessCodeBaseGeneration,
@@ -29,6 +33,17 @@ import { MongoFileStoreBackend } from './mongo-file-store-backend.service.js';
 
 const logger = getLogger(['storage', 'codebase', 'business-code-base-storage']);
 const STALE_LOCK_TIMEOUT_MS = 30 * 60 * 1000;
+
+const DEFAULT_SALES_ASSISTANT_QUICK_CONFIG: SalesAssistantQuickConfigDoc = {
+  canQuote: true,
+  checkExternalAvailability: true,
+  impersonateHumanAssistant: false,
+  makeReservations: true,
+  provideIntroduction: true,
+  tone: AssistantTone.PROFESSIONAL,
+  pitchIntensity: PitchIntensity.NORMAL,
+  handoverSensitivity: HandoverSensitivity.DEFAULT,
+};
 
 // ── Simple line diff (LCS-based) ───────────────────────────────────────────
 
@@ -96,9 +111,9 @@ function computeLineDiff(linesA: string[], linesB: string[]): DiffHunk[] {
 type EnvFieldName = keyof BusinessCodeBaseEnvironmentHeadDoc;
 
 function envPath<K extends EnvFieldName>(
-  env: BusinessCodeBaseEnvironmentName,
+  env: string,
   field: K,
-): `codeBase.environments.${BusinessCodeBaseEnvironmentName}.${K}` {
+): string {
   return `codeBase.environments.${env}.${field}` as const;
 }
 
@@ -743,8 +758,8 @@ export class BusinessCodeBaseStorageService {
     const existing = await this.getCodeBaseHead(tenantId, businessEntityId);
     if (existing) {
       // Verify that the referenced generations actually exist
-      const nextGen = await this.generations.findOne({ _id: existing.environments.next.currentGenerationId });
-      const liveGen = await this.generations.findOne({ _id: existing.environments.live.currentGenerationId });
+      const nextGen = await this.generations.findOne({ _id: existing.environments[BusinessCodeBaseEnvironmentName.NEXT].currentGenerationId });
+      const liveGen = await this.generations.findOne({ _id: existing.environments[BusinessCodeBaseEnvironmentName.LIVE].currentGenerationId });
       if (nextGen && liveGen) return existing;
       logger.warn('ensureSeeded: head exists but generations missing, re-seeding beId={beId}', { beId: businessEntityId.toHexString() });
     }
@@ -783,8 +798,8 @@ export class BusinessCodeBaseStorageService {
 
     const head: BusinessCodeBaseHeadDoc = {
       environments: {
-        next: { currentGenerationId: nextGen._id },
-        live: { currentGenerationId: liveGen._id },
+        next: { currentGenerationId: nextGen._id, salesAssistantQuickConfig: DEFAULT_SALES_ASSISTANT_QUICK_CONFIG },
+        live: { currentGenerationId: liveGen._id, salesAssistantQuickConfig: DEFAULT_SALES_ASSISTANT_QUICK_CONFIG },
       },
     };
 
@@ -941,8 +956,8 @@ export class BusinessCodeBaseStorageService {
     try {
       const head = await this.getCodeBaseHead(tenantId, businessEntityId);
       if (!head) return { success: false, message: 'Code base head not initialized' };
-      const nextGenId = head.environments.next.currentGenerationId;
-      const liveGenId = head.environments.live.currentGenerationId;
+      const nextGenId = head.environments[BusinessCodeBaseEnvironmentName.NEXT].currentGenerationId;
+      const liveGenId = head.environments[BusinessCodeBaseEnvironmentName.LIVE].currentGenerationId;
       if (nextGenId.equals(liveGenId)) return { success: false, message: 'Nothing to promote' };
       const nextGen = await this.getGeneration(nextGenId);
       if (!nextGen) return { success: false, message: 'Next generation not found' };
@@ -969,7 +984,7 @@ export class BusinessCodeBaseStorageService {
     try {
       const head = await this.getCodeBaseHead(tenantId, businessEntityId);
       if (!head) return { success: false, message: 'Code base head not initialized' };
-      const currentId = head.environments.live.currentGenerationId;
+      const currentId = head.environments[BusinessCodeBaseEnvironmentName.LIVE].currentGenerationId;
       if (targetGenerationId.equals(currentId)) return { success: false, message: 'Target is already live HEAD' };
       const swapped = await this.swapGenerationPointer(tenantId, businessEntityId, BusinessCodeBaseEnvironmentName.LIVE, currentId, targetGenerationId);
       if (!swapped) return { success: false, message: 'CAS contention on live pointer' };
@@ -1064,6 +1079,81 @@ export class BusinessCodeBaseStorageService {
       hunks,
       stats: { addedLines, removedLines },
     };
+  }
+
+  // ── Environment management ────────────────────────────────────────────────
+
+  async updateEnvironmentSalesAssistantQuickConfig(
+    tenantId: ObjectId,
+    businessEntityId: ObjectId,
+    envName: string,
+    config: SalesAssistantQuickConfigDoc,
+  ): Promise<void> {
+    const now = new Date();
+    await this.businesses.updateOne(
+      { _id: businessEntityId, tenantId },
+      { $set: { [`${envPath(envName, 'salesAssistantQuickConfig')}`]: config, updatedAt: now } },
+    );
+  }
+
+  async createEnvironment(
+    tenantId: ObjectId,
+    businessEntityId: ObjectId,
+    envName: string,
+    copyFrom?: string,
+  ): Promise<void> {
+    const head = await this.getCodeBaseHead(tenantId, businessEntityId);
+    if (!head) throw new Error('Code base head not initialized');
+    if (head.environments[envName]) throw new Error(`Environment "${envName}" already exists`);
+
+    const now = new Date();
+    const sourceEnv = copyFrom ? head.environments[copyFrom] : undefined;
+
+    const gen: BusinessCodeBaseGenerationDoc = {
+      _id: new ObjectId(),
+      tenantId,
+      businessEntityId,
+      environment: envName,
+      files: sourceEnv ? [] : [],
+      diffSummary: { added: [], modified: [], removed: [] },
+      validationResults: { passed: true, errors: [] },
+      state: BusinessCodeBaseGenerationState.DRAFT,
+      message: `Created environment "${envName}"`,
+      author: 'system',
+      createdAt: now,
+    };
+    await this.generations.insertOne(gen);
+
+    const newEnvHead: BusinessCodeBaseEnvironmentHeadDoc = {
+      currentGenerationId: gen._id,
+      salesAssistantQuickConfig: sourceEnv?.salesAssistantQuickConfig
+        ? { ...sourceEnv.salesAssistantQuickConfig }
+        : { ...DEFAULT_SALES_ASSISTANT_QUICK_CONFIG },
+    };
+
+    await this.businesses.updateOne(
+      { _id: businessEntityId, tenantId },
+      { $set: { [`codeBase.environments.${envName}`]: newEnvHead, updatedAt: now } },
+    );
+  }
+
+  async deleteEnvironment(
+    tenantId: ObjectId,
+    businessEntityId: ObjectId,
+    envName: string,
+  ): Promise<void> {
+    if (envName === BusinessCodeBaseEnvironmentName.NEXT || envName === BusinessCodeBaseEnvironmentName.LIVE) {
+      throw new Error(`Cannot delete built-in environment "${envName}"`);
+    }
+    const head = await this.getCodeBaseHead(tenantId, businessEntityId);
+    if (!head) throw new Error('Code base head not initialized');
+    if (!head.environments[envName]) throw new Error(`Environment "${envName}" not found`);
+
+    const now = new Date();
+    await this.businesses.updateOne(
+      { _id: businessEntityId, tenantId },
+      { $unset: { [`codeBase.environments.${envName}`]: '' }, $set: { updatedAt: now } },
+    );
   }
 
   // ── Private mappers ───────────────────────────────────────────────────────

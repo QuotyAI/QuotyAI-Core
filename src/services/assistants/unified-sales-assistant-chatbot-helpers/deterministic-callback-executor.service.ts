@@ -2,20 +2,21 @@ import { injectable } from 'tsyringe';
 import { getLogger } from '@logtape/logtape';
 import { ObjectId } from 'mongodb';
 import { DynamicRunnerService } from '../../dynamic-runner.service.js';
-import { SalesAssistantConversationState, SalesBusinessAssistant } from '../../../schemas/assistants/sales-assistants.schema.js';
+import { SalesAssistantConversationState } from '../../../schemas/assistants/sales-assistants.schema.js';
+import { BusinessEntityDoc } from '../../../collections/businesses.collections.js';
 import { CallbackAction, CallbackContext } from '../../../schemas/assistants/sales-assistant-pipeline-steps.schema.js';
 import { CallbackSkillResult } from '../../../schemas/assistants/sales-assistant-pipeline-run.schema.js';
 import { ISkilledAgentRunContext, IBaseNativeInboxChannelContext } from '../../../ai-agents/chat-reply-deepagent/sales-skills/sales-skill-channel-contexts.interfaces.js';
 import { UnifiedConversationId } from '../../../schemas/common.schema.js';
 import { SalesAssistantConversationStateDoc } from '../../../collections/assistants.collections.js';
-import { SalesAssistantConversationStateService } from '../sales-assistant-conversation-state.service.js';
+import { ConversationStateService } from '../sales-assistant-conversation-state.service.js';
 import { ConversationStorage } from '../../../storage/omnichannel/conversation-storage.js';
 import { IChatAdapter, hasPrivateNoteStorage } from '../inbox-adapters/chat-adapter.interface.js';
 import type { CallbackResult } from '../../../schemas/assistants/sales-assistant-pipeline-run.schema.js';
 import type { SalesAssistantLoadedSkill } from '../../../collections/assistants.collections.js';
 
 export interface CallbackExecuteParams {
-  assistant: SalesBusinessAssistant;
+  businessEntity: BusinessEntityDoc;
   callbackSkills: SalesAssistantLoadedSkill[];
   orderInput: Record<string, unknown>;
   aiResponse: string;
@@ -37,12 +38,12 @@ export class DeterministicCallbackExecutorService {
 
   constructor(
     private readonly dynamicRunnerService: DynamicRunnerService,
-    private readonly conversationStateService: SalesAssistantConversationStateService,
+    private readonly conversationStateService: ConversationStateService,
     private readonly conversationStorage: ConversationStorage,
   ) {}
 
   async execute(params: CallbackExecuteParams): Promise<CallbackResult> {
-    const { assistant, callbackSkills, orderInput, aiResponse, tenantId, adapter, conversationId, runContext, conversationState } = params;
+    const { businessEntity, callbackSkills, orderInput, aiResponse, tenantId, adapter, conversationId, runContext, conversationState } = params;
     const skillResults: CallbackSkillResult[] = [];
     if (!callbackSkills || callbackSkills.length === 0) return { skillResults };
 

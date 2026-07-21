@@ -30,7 +30,6 @@ import { DialogsStorage } from './storage/dialogs-storage.js';
 import { ChangeStreamWatcher } from './storage/streaming/change-stream-watcher.js';
 import { VoiceStorage } from './storage/voice-storage.js';
 import { ChatwootStorage } from './storage/omnichannel/chatwoot-storage.js';
-import { ManagementAssistantStorage } from './storage/assistants/management-assistant-storage.js';
 import { ObservabilityStorage } from './storage/observability-storage.js';
 import { DlqStorage } from './storage/dlq-storage.js';
 
@@ -51,14 +50,12 @@ import { SocialMediaScraperService } from './services/businesses/social-media-sc
 
 // ─── Assistant Services ──────────────────────────────────────────────────────
 
-import { SalesAssistantPlaygroundService } from './services/assistants/sales-assistant-playground.service.js';
-import { ManagementAssistantBuilderService } from './services/assistants/management-assistant.builder.js';
-import { ManagementBusinessAssistantChatbot } from './services/assistants/management-assistant.chatbot.js';
-import { UnifiedSalesAssistantChatbotService } from './services/assistants/unified-sales-assistant-chatbot.service.js';
-import { SalesAssistantConversationStateService } from './services/assistants/sales-assistant-conversation-state.service.js';
+import { PlaygroundService } from './services/assistants/sales-assistant-playground.service.js';
+import { UnifiedChatbotService } from './services/assistants/unified-sales-assistant-chatbot.service.js';
+import { ConversationStateService } from './services/assistants/sales-assistant-conversation-state.service.js';
 import { SilentSuggestionService } from './services/assistants/unified-sales-assistant-chatbot-helpers/silent-suggestion.service.js';
-import { SalesAssistantSkillScaffoldService } from './services/assistants/sales-assistant-skill-scaffold.service.js';
-import { SalesAssistantSkillsService } from './services/assistants/sales-assistant-skills.service.js';
+import { SkillScaffoldService } from './services/assistants/sales-assistant-skill-scaffold.service.js';
+import { SkillsService } from './services/assistants/sales-assistant-skills.service.js';
 import { SalesAssistantSkillBuilderLangChainProtocolService } from './services/assistants/sales-assistant-skill-builder-langchain-protocol.service.js';
 import { MongoFileStoreBackend } from './storage/codebase/mongo-file-store-backend.service.js';
 import { BusinessCodeBaseStorageService } from './storage/codebase/business-code-base-ide.service.js';
@@ -108,7 +105,7 @@ import { LivekitAgentServerService } from './services/omnichannel/voice-livekit/
 
 // ─── Observability ───────────────────────────────────────────────────────────
 import { LangchainObservabilityService } from './services/observability/langchain-observability.service.js';
-import { SalesAssistantPipelineRunRecorderService } from './services/observability/sales-assistant-pipeline-run-recorder.service.js';
+import { PipelineRunRecorderService } from './services/observability/sales-assistant-pipeline-run-recorder.service.js';
 
 // ─── Shared ──────────────────────────────────────────────────────────────────
 import { OnboardingService } from './services/onboarding/onboarding.service.js';
@@ -168,13 +165,12 @@ export function registerCoreServices(
   container.registerSingleton(ChangeStreamWatcher);
   container.registerSingleton(VoiceStorage);
   container.registerSingleton(ChatwootStorage);
-  container.registerSingleton(ManagementAssistantStorage);
   container.registerSingleton(ObservabilityStorage);
   container.registerSingleton(DlqStorage);
   container.registerSingleton(MongoFileStoreBackend);
   container.registerSingleton(BusinessCodeBaseStorageService);
   container.registerSingleton(SkillMetadataService);
-  container.registerSingleton(SalesAssistantSkillsService);
+  container.registerSingleton(SkillsService);
 
   // ═══════════════════════════════════════════════════════════════════════════════
   // LEVEL 0: No dependencies
@@ -203,9 +199,9 @@ export function registerCoreServices(
   // ═══════════════════════════════════════════════════════════════════════════════
   // LEVEL 1: db only
   // ═══════════════════════════════════════════════════════════════════════════════
-  container.registerSingleton(SalesAssistantConversationStateService);
-  container.registerSingleton(SalesAssistantSkillScaffoldService);
-  container.registerSingleton(SalesAssistantSkillsService);
+  container.registerSingleton(ConversationStateService);
+  container.registerSingleton(SkillScaffoldService);
+  container.registerSingleton(SkillsService);
   container.registerSingleton(SalesAssistantSkillBuilderLangChainProtocolService);
   container.registerSingleton(VoiceTranscriptService);
   container.registerSingleton(LangchainObservabilityService);
@@ -220,7 +216,7 @@ export function registerCoreServices(
   container.registerSingleton(UnifiedNativeInboxConversationService);
   container.registerSingleton(AttachmentSendingService);
   container.registerSingleton(DeterministicRouterExecutorService);
-  container.registerSingleton(SalesAssistantPipelineRunRecorderService);
+  container.registerSingleton(PipelineRunRecorderService);
   container.registerSingleton(ConversationTaskQueueService);
   container.registerSingleton(UnifiedEventQueueService);
   container.registerSingleton(AiOrderInputExtractionFromDialogAgentService);
@@ -281,15 +277,13 @@ export function registerCoreServices(
   container.registerSingleton(LivekitVoiceAdapter);
   container.registerSingleton(ChatbotAdapterRegistryService);
   container.registerSingleton(ChatbotPipelineSetupService);
-  container.registerSingleton(UnifiedSalesAssistantChatbotService);
-  container.registerSingleton(ManagementBusinessAssistantChatbot);
-  container.registerSingleton(ManagementAssistantBuilderService);
+  container.registerSingleton(UnifiedChatbotService);
   container.registerSingleton(SilentSuggestionService);
 
   // ═══════════════════════════════════════════════════════════════════════════════
   // LEVEL 5: depends on level 4 services
   // ═══════════════════════════════════════════════════════════════════════════════
-  container.registerSingleton(SalesAssistantPlaygroundService);
+  container.registerSingleton(PlaygroundService);
   container.registerSingleton(FacebookChannelLifecycleService);
   container.registerSingleton(TelegramChannelLifecycleService);
 

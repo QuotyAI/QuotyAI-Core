@@ -71,13 +71,14 @@ export class ChatwootInboxBridgeService {
     }
   }
 
-  async reassignBot(inboxBridgeId: string, tenantId: ObjectId, assistantRole: AssistantRole, assistantId: string): Promise<ExternalChatwootInboxBridge | null> {
-    this.logger.debug(`Reassigning Chatwoot inbox: ${inboxBridgeId} to assistant role: ${assistantRole}, ID: ${assistantId}`);
+  async reassignBot(inboxBridgeId: string, tenantId: ObjectId, assistantRole: AssistantRole, businessEntityId: string, environmentName: string): Promise<ExternalChatwootInboxBridge | null> {
+    this.logger.debug(`Reassigning Chatwoot inbox: ${inboxBridgeId} to assistant role: ${assistantRole}, businessEntity: ${businessEntityId}, env: ${environmentName}`);
 
     try {
       await this.chatwootStorage.updateInboxBridge(new ObjectId(inboxBridgeId), {
-        assistantRole: assistantRole as any,
-        assistantId: new ObjectId(assistantId),
+        assistantRole: assistantRole,
+        businessEntityId: new ObjectId(businessEntityId),
+        environmentName: environmentName,
       } as Partial<ChatwootInboxBridgeDoc>);
 
       return this.findOneChatwootInboxBridge(inboxBridgeId, tenantId);
@@ -103,7 +104,8 @@ export class ChatwootInboxBridgeService {
       if (updateData.chatwootAccountId !== undefined) updateObj.chatwootAccountId = updateData.chatwootAccountId;
       if (updateData.apiKeyId !== undefined) updateObj.apiKeyId = new ObjectId(updateData.apiKeyId);
       if (updateData.assistantRole !== undefined) updateObj.assistantRole = updateData.assistantRole;
-      if (updateData.assistantId !== undefined) updateObj.assistantId = updateData.assistantId ? new ObjectId(updateData.assistantId) : undefined;
+      if (updateData.businessEntityId !== undefined) updateObj.businessEntityId = updateData.businessEntityId ? new ObjectId(updateData.businessEntityId) : undefined;
+      if (updateData.environmentName !== undefined) updateObj.environmentName = updateData.environmentName;
       if (updateData.managementUrl !== undefined) updateObj.managementUrl = updateData.managementUrl;
       if (updateData.messengerUrl !== undefined) updateObj.messengerUrl = updateData.messengerUrl;
 
@@ -121,16 +123,16 @@ export class ChatwootInboxBridgeService {
     }
   }
 
-  async findChatwootInboxBridgesByAssistantId(assistantId: string, tenantId: ObjectId): Promise<ExternalChatwootInboxBridge[]> {
-    this.logger.info(`Finding Chatwoot inboxes for assistant: ${assistantId} in tenant: ${tenantId}`);
+  async findChatwootInboxBridgesByBusinessEntityId(businessEntityId: string, tenantId: ObjectId): Promise<ExternalChatwootInboxBridge[]> {
+    this.logger.info(`Finding Chatwoot inboxes for business entity: ${businessEntityId} in tenant: ${tenantId}`);
 
     try {
-      const inboxBridges = await this.chatwootStorage.findInboxBridgesByAssistantId(new ObjectId(assistantId), tenantId);
+      const inboxBridges = await this.chatwootStorage.findInboxBridgesByBusinessEntityId(new ObjectId(businessEntityId), tenantId);
 
-      this.logger.info(`Successfully retrieved ${inboxBridges.length} Chatwoot inboxes for assistant: ${assistantId}`);
+      this.logger.info(`Successfully retrieved ${inboxBridges.length} Chatwoot inboxes for business entity: ${businessEntityId}`);
       return inboxBridges.map(inboxBridge => ExternalChatwootInboxBridgeSchema.parse(inboxBridge));
     } catch (error) {
-      this.logger.error('Failed to find Chatwoot inboxes for assistant {*}', { assistantId, error });
+      this.logger.error('Failed to find Chatwoot inboxes for business entity {*}', { businessEntityId, error });
       throw error;
     }
   }

@@ -8,7 +8,7 @@ import { SalesSkillTools } from './sales-skills-tools.constants.js';
 import { ISkilledAgentRunContext, CheckAvailabilityResult } from './sales-skill-channel-contexts.interfaces.js';
 import { CalendarHandler } from './calendar.handler.js';
 import { LivekitTool } from './simplified-order-input-tools.handler.js';
-import { SalesAssistantSkillsService } from '../../../services/assistants/sales-assistant-skills.service.js';
+import { SkillsService } from '../../../services/assistants/sales-assistant-skills.service.js';
 import { LOCKED_SKILL_NAMES, SkillNodeLoader, SalesAssistantLockedSkillResource } from '../../../schemas/enums.schema.js';
 import { llm } from '@livekit/agents';
 
@@ -19,7 +19,7 @@ export class SchedulingSkill extends BaseSkillAbstract {
 
     constructor(
         private readonly calendarHandler: CalendarHandler,
-        private readonly domainService: SalesAssistantSkillsService,
+        private readonly domainService: SkillsService,
     ) {
         super();
     }
@@ -27,10 +27,10 @@ export class SchedulingSkill extends BaseSkillAbstract {
     public async isActive(context: ISkilledAgentRunContext): Promise<boolean> {
         const calendar = this.calendarHandler.getGoogleCalendar(context);
         if (!calendar?.calendarId) return false;
-        if (!context.assistant.quickConfig?.checkExternalAvailability) return false;
+        if (!context.salesAssistantQuickConfig?.checkExternalAvailability) return false;
 
         return this.domainService.hasSkillFile(
-            context.tenantId, context.assistant.businessEntityId,
+            context.tenantId, context.businessEntity._id,
             LOCKED_SKILL_NAMES[SkillNodeLoader.SCHEDULING_FUNCTION],
             SalesAssistantLockedSkillResource.SCRIPTS_FUNCTION_JS,
         );
@@ -46,12 +46,12 @@ export class SchedulingSkill extends BaseSkillAbstract {
 
     public async getLangchainTools(context: ISkilledAgentRunContext): Promise<StructuredTool[]> {
         const schedulingCode = await this.domainService.findSkillFileContent(
-            context.tenantId, context.assistant.businessEntityId,
+            context.tenantId, context.businessEntity._id,
             LOCKED_SKILL_NAMES[SkillNodeLoader.SCHEDULING_FUNCTION],
             SalesAssistantLockedSkillResource.SCRIPTS_FUNCTION_JS,
         );
         const orderTsSchema = await this.domainService.findSkillFileContent(
-            context.tenantId, context.assistant.businessEntityId,
+            context.tenantId, context.businessEntity._id,
             LOCKED_SKILL_NAMES[SkillNodeLoader.ORDER_SCHEMA],
             SalesAssistantLockedSkillResource.SCHEMA_SCHEMA_TS,
         );
@@ -61,12 +61,12 @@ export class SchedulingSkill extends BaseSkillAbstract {
 
     public async getLivekitTools(context: ISkilledAgentRunContext): Promise<LivekitTool[]> {
         const schedulingCode = await this.domainService.findSkillFileContent(
-            context.tenantId, context.assistant.businessEntityId,
+            context.tenantId, context.businessEntity._id,
             LOCKED_SKILL_NAMES[SkillNodeLoader.SCHEDULING_FUNCTION],
             SalesAssistantLockedSkillResource.SCRIPTS_FUNCTION_JS,
         );
         const orderTsSchema = await this.domainService.findSkillFileContent(
-            context.tenantId, context.assistant.businessEntityId,
+            context.tenantId, context.businessEntity._id,
             LOCKED_SKILL_NAMES[SkillNodeLoader.ORDER_SCHEMA],
             SalesAssistantLockedSkillResource.SCHEMA_SCHEMA_TS,
         );

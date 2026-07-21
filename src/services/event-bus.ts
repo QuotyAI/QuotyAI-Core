@@ -38,54 +38,32 @@ export interface ContactUpdatedEvent {
   tenantId: ObjectId;
 }
 
-// ── Assistant Events ─────────────────────────────────────
-
-export interface AssistantCreatedEvent {
-  salesAssistantId: ObjectId;
-  tenantId: ObjectId;
-}
-
-export interface AssistantUpdatedEvent {
-  salesAssistantId: ObjectId;
-  tenantId: ObjectId;
-}
-
-export interface AssistantActivatedEvent {
-  salesAssistantId: ObjectId;
-  tenantId: ObjectId;
-}
-
-export interface AssistantDeactivatedEvent {
-  salesAssistantId: ObjectId;
-  tenantId: ObjectId;
-}
-
 // ── Build Pipeline Events ────────────────────────────────
 
 export interface AssistantBuildStartedEvent {
   tenantId: ObjectId;
   businessEntityId: ObjectId;
-  assistantName?: string;
+  environmentName?: string;
   forceSchemaRegeneration?: boolean;
 }
 
 export interface AssistantBuildCompletedEvent {
   tenantId: ObjectId;
   businessEntityId: ObjectId;
-  salesAssistantId: ObjectId;
+  environmentName: string;
 }
 
 export interface AssistantBuildFailedEvent {
   tenantId: ObjectId;
   businessEntityId: ObjectId;
   error: string;
-  salesAssistantId?: ObjectId;
+  environmentName?: string;
 }
 
 export interface AssistantBuildSavedEvent {
   tenantId: ObjectId;
   businessEntityId: ObjectId;
-  salesAssistantId: ObjectId;
+  environmentName: string;
 }
 
 export interface AssistantSchemaGenerationStartedEvent {
@@ -188,10 +166,6 @@ export interface CoreEvents {
   'message:new': MessageNewEvent;
   'contact:created': ContactCreatedEvent;
   'contact:updated': ContactUpdatedEvent;
-  'assistant:created': AssistantCreatedEvent;
-  'assistant:updated': AssistantUpdatedEvent;
-  'assistant:activated': AssistantActivatedEvent;
-  'assistant:deactivated': AssistantDeactivatedEvent;
   'assistant:build:started': AssistantBuildStartedEvent;
   'assistant:build:completed': AssistantBuildCompletedEvent;
   'assistant:build:failed': AssistantBuildFailedEvent;

@@ -7,7 +7,7 @@
  * - Agent invocation (stream, invoke, resume)
  * - Direct codebase writes via BusinessCodeBaseStorageService (each write forks the generation)
  *
- * Skill loading lives in SalesAssistantSkillsService.
+ * Skill loading lives in SkillsService.
  * Promotion & rollback primitives live in BusinessCodeBaseStorageService.
  */
 import { injectable } from 'tsyringe';
@@ -44,6 +44,8 @@ import { AiConditionalPromptGenerationAgentService } from '../../ai-agents/sales
 import { AiDeterministicCallbackGenerationAgentService } from '../../ai-agents/sales-assistant-skill-builder/subagent-tools/instructions/ai-deterministic-callback-generation.agent.js';
 import { AiDeterministicRouterGenerationAgentService } from '../../ai-agents/sales-assistant-skill-builder/subagent-tools/instructions/ai-deterministic-router-generation.agent.js';
 import { AiInstructionToolFunctionGenerationAgentService } from '../../ai-agents/sales-assistant-skill-builder/subagent-tools/instructions/ai-instruction-tool-function-generation.agent.js';
+import { humanizeToolProgress } from '../../ai-agents/sales-assistant-skill-builder/utils/subagent-progress.js';
+import { SKILL_CODE_GENERATOR_NAME } from '../../ai-agents/sales-assistant-skill-builder/subagents/skill-code-generator.js';
 
 const MAX_QUEUED_EVENTS = 1000;
 const AGENT_INVOCATION_TIMEOUT_MS = 5 * 60 * 1000;
@@ -914,11 +916,75 @@ export class SalesAssistantSkillBuilderLangChainProtocolService {
           const nsKey = JSON.stringify(subgraphNs);
           if (!subgraphNamespaces.has(nsKey)) {
             subgraphNamespaces.add(nsKey);
-            await this.fanOut(record, { type: 'event', event_id: uuidv4(), seq: ++record.seq, method: 'lifecycle', params: { namespace: subgraphNs, timestamp: Date.now(), data: { event: 'running', cause: { type: 'toolCall', tool_call_id: subgraphNs[0] } } } });
+            await this.fanOut(record, {
+              type: 'event',
+              event_id: uuidv4(),
+              seq: ++record.seq,
+              method: 'lifecycle',
+              params: {
+                namespace: subgraphNs,
+                timestamp: Date.now(),
+                data: {
+                  event: 'running',
+                  cause: { type: 'toolCall', tool_call_id: subgraphNs[0] },
+                },
+              },
+            });
+            await this.fanOut(record, {
+              type: 'event',
+              event_id: uuidv4(),
+              seq: ++record.seq,
+              method: 'custom',
+              params: {
+                namespace: subgraphNs,
+                timestamp: Date.now(),
+                data: {
+                  name: 'subagent-progress',
+                  payload: {
+                    message: 'Starting code generation…',
+                    subagent: SKILL_CODE_GENERATOR_NAME,
+                    phase: 'start',
+                  },
+                },
+              },
+            });
           }
         }
 
         for (const event of convertToProtocolEvent({ namespace, mode, payload, seq: 0 })) {
+          // Emit human-readable progress while subagent tools run so the UI
+          // does not look hung during long codegen cascades.
+          if ((event as any).method === 'tools' && (event as any).params?.data?.event === 'tool-started') {
+            const ns = (event as any).params.namespace as string[];
+            const toolName = String((event as any).params.data.name ?? '');
+            const input = ((event as any).params.data.input ?? (event as any).params.data.args) as
+              | Record<string, unknown>
+              | undefined;
+            if (ns?.length > 0 && toolName) {
+              const message = humanizeToolProgress(toolName, input);
+              if (message) {
+                await this.fanOut(record, {
+                  type: 'event',
+                  event_id: uuidv4(),
+                  seq: ++record.seq,
+                  method: 'custom',
+                  params: {
+                    namespace: ns.slice(0, 1),
+                    timestamp: Date.now(),
+                    data: {
+                      name: 'subagent-progress',
+                      payload: {
+                        message,
+                        tool: toolName,
+                        phase: 'tool',
+                      },
+                    },
+                  },
+                });
+              }
+            }
+          }
+
           // Track tool-error events per subgraph namespace so we can
           // emit lifecycle:failed instead of lifecycle:completed for
           // subgraphs that encountered errors. The LAST error is kept

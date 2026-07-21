@@ -67,9 +67,8 @@ export interface IntegrationAddedEventDoc extends BaseCrossTenantAnalyticalEvent
 export interface AssistantDeployedEventDoc extends BaseCrossTenantAnalyticalEventDoc {
   type: CrossTenantAnalyticalEventType.ASSISTANT_DEPLOYED;
   payload: {
-    assistantId: string;
-    name: string;
     businessEntityId: string;
+    name: string;
   };
 }
 export interface InboxConnectedEventDoc extends BaseCrossTenantAnalyticalEventDoc {

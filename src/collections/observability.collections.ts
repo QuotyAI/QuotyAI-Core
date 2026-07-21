@@ -32,7 +32,6 @@ export interface SalesAssistantPipelineRunDoc {
     _id: ObjectId;
     tenantId: ObjectId;
     businessEntityId: ObjectId;
-    assistantId: ObjectId;
     conversationId?: UnifiedConversationId;
     channelType?: UnifiedInboxChannelType;
     customerMessage?: string;

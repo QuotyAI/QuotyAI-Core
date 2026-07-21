@@ -10,7 +10,7 @@ import { LivekitTool, SimplifiedOrderInputToolsHandler } from './simplified-orde
 import { CalendarHandler } from './calendar.handler.js';
 import { PricingHandler } from './pricing.handler.js';
 import { OrderValidationResult, QuoteResult } from '../../../collections/common.collections.js';
-import { SalesAssistantSkillsService } from '../../../services/assistants/sales-assistant-skills.service.js';
+import { SkillsService } from '../../../services/assistants/sales-assistant-skills.service.js';
 import { LOCKED_SKILL_NAMES, SkillNodeLoader, SalesAssistantLockedSkillResource } from '../../../schemas/enums.schema.js';
 
 @injectable()
@@ -23,7 +23,7 @@ export class OrderSkill extends BaseSkillAbstract {
         private readonly pricingHandler: PricingHandler,
         private readonly calendarHandler: CalendarHandler,
         private readonly toolHandler: SimplifiedOrderInputToolsHandler,
-        private readonly domainService: SalesAssistantSkillsService,
+        private readonly domainService: SkillsService,
     ) {
         super();
     }
@@ -58,7 +58,8 @@ export class OrderSkill extends BaseSkillAbstract {
     }
 
     private async hasRequiredSkills(context: ISkilledAgentRunContext): Promise<boolean> {
-        const { tenantId, businessEntityId } = context.assistant;
+        const tenantId = context.tenantId;
+        const businessEntityId = context.businessEntity._id;
         const hasPricing = await this.domainService.hasSkillFile(
             tenantId, businessEntityId,
             LOCKED_SKILL_NAMES[SkillNodeLoader.PRICING_FORMULA],
@@ -78,7 +79,8 @@ export class OrderSkill extends BaseSkillAbstract {
     }
 
     private async performOrderCheck(context: ISkilledAgentRunContext, orderInput: Record<string, unknown>): Promise<CompleteOrderCheckResult> {
-        const { tenantId, businessEntityId } = context.assistant;
+        const tenantId = context.tenantId;
+        const businessEntityId = context.businessEntity._id;
         let quoteResult: QuoteResult | undefined;
         let orderValidationResult: OrderValidationResult | undefined;
         let checkAvailability: CheckAvailabilityResult | undefined;
@@ -100,7 +102,7 @@ export class OrderSkill extends BaseSkillAbstract {
             );
         }
 
-        if (context.assistant.quickConfig?.canQuote) {
+        if (context.salesAssistantQuickConfig?.canQuote) {
             quoteResult = await this.pricingHandler.calculatePrice(context, orderInput);
         }
 
@@ -108,7 +110,7 @@ export class OrderSkill extends BaseSkillAbstract {
             return { order: orderValidationResult, pricing: quoteResult, canOrder: false };
         }
 
-        if (context.assistant.quickConfig?.checkExternalAvailability) {
+        if (context.salesAssistantQuickConfig?.checkExternalAvailability) {
             const schedulingCode = await this.domainService.findSkillFileContent(
                 tenantId, businessEntityId,
                 LOCKED_SKILL_NAMES[SkillNodeLoader.SCHEDULING_FUNCTION],
@@ -143,15 +145,15 @@ export class OrderSkill extends BaseSkillAbstract {
             if (context.businessEntity?.currency) description += ` ${context.businessEntity.currency}`;
         }
 
-        if (context.assistant.quickConfig?.makeReservations) {
-            const summary = context.assistant.quickConfig?.displayBusinessName || context.businessEntity?.name || 'Order Confirmation';
+        if (context.salesAssistantQuickConfig?.makeReservations) {
+            const summary = context.salesAssistantQuickConfig?.displayBusinessName || context.businessEntity?.name || 'Order Confirmation';
             const schedulingCode = await this.domainService.findSkillFileContent(
-                context.tenantId, context.assistant.businessEntityId,
+                context.tenantId, context.businessEntity._id,
                 LOCKED_SKILL_NAMES[SkillNodeLoader.SCHEDULING_FUNCTION],
                 SalesAssistantLockedSkillResource.SCRIPTS_FUNCTION_JS,
             );
             const orderTsSchema = await this.domainService.findSkillFileContent(
-                context.tenantId, context.assistant.businessEntityId,
+                context.tenantId, context.businessEntity._id,
                 LOCKED_SKILL_NAMES[SkillNodeLoader.ORDER_SCHEMA],
                 SalesAssistantLockedSkillResource.SCHEMA_SCHEMA_TS,
             );

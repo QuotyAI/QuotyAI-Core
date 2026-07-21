@@ -1,10 +1,10 @@
 import { injectable } from 'tsyringe';
 import { getLogger } from '@logtape/logtape';
 import { IVoiceAdapter, UnifiedVoiceChannelType, VoiceChannelContextInput, VoiceChannelContextResult } from './voice-adapter.interface.js';
-import { SalesBusinessAssistant } from '../../../schemas/assistants/sales-assistants.schema.js';
+import { BusinessEntityDoc } from '../../../collections/businesses.collections.js';
 import { ISkilledAgentRunContext, IVoiceChannelContext } from '../../../ai-agents/chat-reply-deepagent/sales-skills/sales-skill-channel-contexts.interfaces.js';
 import { VoiceTranscriptService } from '../../voice-transcript.service.js';
-import { SalesAssistantConversationStateService } from '../sales-assistant-conversation-state.service.js';
+import { ConversationStateService } from '../sales-assistant-conversation-state.service.js';
 import { BusinessStorage } from '../../../storage/businesses/business-storage.js';
 import { LlmMessageRole, VoiceInboxChannelType } from '../../../schemas/enums.schema.js';
 import { LlmConversationHistoryMessage, UnifiedConversationId } from '../../../schemas/common.schema.js';
@@ -12,6 +12,7 @@ import { ConversationStorage } from '../../../storage/omnichannel/conversation-s
 import { ObjectId } from 'mongodb';
 import jsonSchemaRefParser from '@apidevtools/json-schema-ref-parser';
 import { LangchainInitModelConfigDoc } from '../../../collections/byok.collections.js';
+import { SalesAssistantQuickConfigDoc } from '../../../collections/assistants.collections.js';
 
 /**
  * Input for building LiveKit voice run context
@@ -37,7 +38,7 @@ export class LivekitVoiceAdapter implements IVoiceAdapter {
 
   constructor(
     private readonly voiceTranscriptService: VoiceTranscriptService,
-    private readonly conversationStateManager: SalesAssistantConversationStateService,
+    private readonly conversationStateManager: ConversationStateService,
     private readonly businessStorage: BusinessStorage,
     private readonly conversationStorage: ConversationStorage,
   ) { }
@@ -47,7 +48,8 @@ export class LivekitVoiceAdapter implements IVoiceAdapter {
    */
   async buildChannelContext(
     tenantId: ObjectId,
-    assistant: SalesBusinessAssistant,
+    businessEntity: BusinessEntityDoc,
+    environmentName: string,
     input: VoiceChannelContextInput,
     abortSignal: AbortSignal
   ): Promise<VoiceChannelContextResult> {
@@ -140,10 +142,11 @@ export class LivekitVoiceAdapter implements IVoiceAdapter {
    */
   async buildSkilledAgentRunContext(
     tenantId: ObjectId,
-    assistant: SalesBusinessAssistant,
+    businessEntity: BusinessEntityDoc,
+    environmentName: string,
+    input: LivekitVoiceRunContextInput,
     llmConfig: LangchainInitModelConfigDoc,
     abortSignal: AbortSignal,
-    input: LivekitVoiceRunContextInput
   ): Promise<ISkilledAgentRunContext> {
     const conversationId = input.conversationId;
 
@@ -166,15 +169,8 @@ export class LivekitVoiceAdapter implements IVoiceAdapter {
       conversationId
     );
 
-    // Get business entity
-      const businessEntity = await this.businessStorage.getBusinessEntityById(
-      tenantId,
-      assistant.businessEntityId
-    );
-
-    if (!businessEntity) {
-      throw new Error(`Business entity not found: ${assistant.businessEntityId}`);
-    }
+    const salesAssistantQuickConfig: SalesAssistantQuickConfigDoc =
+      businessEntity.codeBase?.environments[environmentName]?.salesAssistantQuickConfig ?? {};
 
     // Get integrations
     const integrations = await this.businessStorage.findAllIntegrationsByBusinessEntity(
@@ -184,8 +180,9 @@ export class LivekitVoiceAdapter implements IVoiceAdapter {
     // Build the base context
     const context: ISkilledAgentRunContext = {
       tenantId,
-      assistant,
       businessEntity,
+      environmentName,
+      salesAssistantQuickConfig,
       integrations,
       customerName: undefined,
       conversationState,

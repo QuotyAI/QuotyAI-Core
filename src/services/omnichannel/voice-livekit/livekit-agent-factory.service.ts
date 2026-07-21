@@ -16,7 +16,7 @@ import { Room } from 'livekit-client';
 import { container } from 'tsyringe';
 import { SalesAgentPromptBuilder } from '../../../ai-agents/chat-reply-deepagent/prompt-components/sales-agent-prompt.builder.js';
 import { SkillsDirectoryService } from '../../../ai-agents/chat-reply-deepagent/sales-skills/skills-directory.service.js';
-import { AssistantStorage } from '../../../storage/assistants/assistant-storage.js';
+import { BusinessStorage } from '../../../storage/businesses/business-storage.js';
 import { ConversationMetrics } from '../../../ai-agents/chat-reply-deepagent/livekit-helpers/conversation-metrics.js';
 import { TranscriptHandler } from '../../../ai-agents/chat-reply-deepagent/livekit-helpers/transcript-handler.js';
 import { VoiceTranscriptService } from '../../voice-transcript.service.js';
@@ -39,27 +39,28 @@ export async function createInstance(
     const llmService = container.resolve(LlmConfigService);
     const promptBuilder = container.resolve(SalesAgentPromptBuilder);
     const skillsService = container.resolve(SkillsDirectoryService);
-    const assistantService = container.resolve(AssistantStorage);
+    const businessStorage = container.resolve(BusinessStorage);
     const transcriptService = container.resolve(VoiceTranscriptService);
     const livekitVoiceAdapter = container.resolve(LivekitVoiceAdapter);
 
-    const assistant = await assistantService.findSalesAssistantById(livekitJobMetadata.tenantId, livekitJobMetadata.salesAssistantId);
-    if (!assistant) {
-      throw new Error(`Assistant ${livekitJobMetadata.salesAssistantId} not found`);
+    const businessEntity = await businessStorage.getBusinessEntityById(livekitJobMetadata.tenantId, livekitJobMetadata.businessEntityId);
+    if (!businessEntity) {
+      throw new Error(`Business entity ${livekitJobMetadata.businessEntityId} not found`);
     }
+
+    const environmentName = livekitJobMetadata.environmentName;
 
     // Get LLM configuration
     const llmConfig = await llmService.resolve({
-      processType: LLMProcessType.SALES_ASSISTANT,
+      processType: LLMProcessType.CHAT_AGENT,
       tenantId: new ObjectId(livekitJobMetadata.tenantId),
       agentId: LLMAgentId.LIVEKIT_VOICE_SKILLED_SALES,
       context: {
-        assistantId: assistant._id,
-        businessEntityId: assistant.businessEntityId,
+        businessEntityId: businessEntity._id,
       },
     });
 
-    // Build run context using LivekitVoiceAdapter (similar to unified-sales-assistant-chatbot.service.ts pattern)
+    // Build run context using LivekitVoiceAdapter
     const adapterInput: LivekitVoiceRunContextInput = {
       conversationId: { channel: VoiceInboxChannelType.LIVEKIT, value: livekitJobMetadata.voiceSessionId },
       voiceSessionId: livekitJobMetadata.voiceSessionId,
@@ -69,10 +70,11 @@ export async function createInstance(
 
     const runContext = await livekitVoiceAdapter.buildSkilledAgentRunContext(
       livekitJobMetadata.tenantId,
-      assistant,
+      businessEntity,
+      environmentName,
+      adapterInput,
       llmConfig,
       new AbortController().signal,
-      adapterInput
     );
 
     // Initialize dependencies

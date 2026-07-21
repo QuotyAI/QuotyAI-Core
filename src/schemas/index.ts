@@ -44,22 +44,14 @@ export * from './business-code-base/generations.schema.js';
 export * from './business-code-base/files.schema.js';
 export * from './business-code-base/environments.schema.js';
 
-// management-assistants: explicit exports avoid clash with business-entities' BusinessEntityManagementConfigSchema
+// management-assistants: re-export only the schemas used by business-entities
 export {
   BusinessEntityManagementConfigSchema,
   NotificationReceiverSettingsSchema,
-  ManagementBusinessAssistantSchema,
-  UpdateManagementBusinessAssistantNameSchema,
-  BuildManagementBusinessAssistantSchema,
-  UpdateManagementBusinessAssistantConfigSchema,
-  UpdateManagementAssistantIsActiveSchema,
 } from './assistants/management-assistants.schema.js';
 export type {
   BusinessEntityManagementConfig,
   NotificationReceiverSettings,
-  ManagementBusinessAssistant,
-  UpdateManagementBusinessAssistantName,
-  BuildManagementBusinessAssistant,
 } from './assistants/management-assistants.schema.js';
 
 export * from './businesses/business-entities.schema.js';

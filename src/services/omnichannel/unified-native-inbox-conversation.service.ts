@@ -67,16 +67,16 @@ export class UnifiedNativeInboxConversationService {
   async updateNativeInboxConversationHandover(
     tenantId: ObjectId,
     conversationId: ObjectId,
-    assistantId: ObjectId,
+    businessEntityId: ObjectId,
     assistantRole: AssistantRole,
     handoverData: HandoverDataDoc,
   ): Promise<void> {
-    this.logger.info(`Updating handover for conversation ${conversationId} for tenant ${tenantId}, assistant ${assistantId}`);
+    this.logger.info(`Updating handover for conversation ${conversationId} for tenant ${tenantId}, assistant ${businessEntityId}`);
 
     await this.conversationStorage.updateNativeInboxConversationHandover(
       tenantId,
       conversationId,
-      assistantId,
+      businessEntityId,
       assistantRole,
       handoverData,
     );

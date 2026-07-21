@@ -6,8 +6,8 @@ import { UnifiedInboxChannelType } from '../../schemas/enums.schema.js';
 import { ObservabilityStorage } from '../../storage/observability-storage.js';
 
 @injectable()
-export class SalesAssistantPipelineRunRecorderService {
-  private readonly logger = getLogger(SalesAssistantPipelineRunRecorderService.name);
+export class PipelineRunRecorderService {
+  private readonly logger = getLogger(PipelineRunRecorderService.name);
 
   constructor(
     private readonly observabilityStorage: ObservabilityStorage,
@@ -16,7 +16,6 @@ export class SalesAssistantPipelineRunRecorderService {
   async createRun(
     tenantId: ObjectId,
     businessEntityId: ObjectId,
-    assistantId: ObjectId,
     assistantPipelineRunId: ObjectId,
     conversationId?: UnifiedConversationId,
     channelType?: UnifiedInboxChannelType,
@@ -26,7 +25,6 @@ export class SalesAssistantPipelineRunRecorderService {
       await this.observabilityStorage.createPipelineRun({
         tenantId,
         businessEntityId,
-        assistantId,
         _id: assistantPipelineRunId,
         conversationId,
         channelType,
@@ -182,7 +180,7 @@ export class SalesAssistantPipelineRunRecorderService {
 
   private async updatePhase(id: ObjectId, phaseName: string, phaseData: Record<string, unknown>): Promise<void> {
     const updateKey = `phases.${phaseName}`;
-    await (this.observabilityStorage as any).db.salesAssistantRunsCollection.updateOne(
+    await (this.observabilityStorage as any).db.pipelineRunsCollection.updateOne(
       { _id: id, deletedAt: { $exists: false } },
       { $set: { [updateKey]: phaseData } },
     );

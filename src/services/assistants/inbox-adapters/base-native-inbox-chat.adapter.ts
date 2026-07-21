@@ -1,13 +1,14 @@
 import { getLogger, Logger } from '@logtape/logtape';
 import { IChatAdapter, AdapterCapabilities } from './chat-adapter.interface.js';
 import { ChannelInput } from './channel-inputs.js';
-import { SalesBusinessAssistant } from '../../../schemas/assistants/sales-assistants.schema.js';
+import { BusinessEntityDoc } from '../../../collections/businesses.collections.js';
+import { SalesAssistantQuickConfigDoc } from '../../../collections/assistants.collections.js';
 import { UnifiedInboxChannelType, SendingMessageMode, MessageDirection, SenderTypeEnum, InternalMessageType, NativeInboxChannelType, LlmMessageRole } from '../../../schemas/enums.schema.js';
 import { OmnichannelMessageAttachmentsService } from '../../omnichannel/shared/omnichannel-message-attachments.service.js';
 import { IBaseNativeInboxChannelContext, ISkilledAgentRunContext } from '../../../ai-agents/chat-reply-deepagent/sales-skills/sales-skill-channel-contexts.interfaces.js';
 import { BusinessStorage } from '../../../storage/businesses/business-storage.js';
 import { BusinessEntityAttachmentsService } from '../../businesses/business-entity-attachments.service.js';
-import { SalesAssistantConversationStateService } from '../sales-assistant-conversation-state.service.js';
+import { ConversationStateService } from '../sales-assistant-conversation-state.service.js';
 import { LlmConversationHistoryMessage, UnifiedConversationId } from '../../../schemas/common.schema.js';
 import { UnifiedNativeInboxConversationService } from '../../omnichannel/unified-native-inbox-conversation.service.js';
 import { ConversationStorage } from '../../../storage/omnichannel/conversation-storage.js';
@@ -15,6 +16,8 @@ import { NativeInboxMessageImageAttachmentDoc } from '../../../collections/omnic
 import { ObjectId } from 'mongodb';
 import jsonSchemaRefParser from '@apidevtools/json-schema-ref-parser';
 import { LangchainInitModelConfigDoc } from '../../../collections/byok.collections.js';
+
+const DEFAULT_SALES_ASSISTANT_QUICK_CONFIG: SalesAssistantQuickConfigDoc = {};
 
 export abstract class BaseNativeInboxChatAdapter implements IChatAdapter {
   abstract readonly channelType: UnifiedInboxChannelType;
@@ -25,7 +28,7 @@ export abstract class BaseNativeInboxChatAdapter implements IChatAdapter {
     protected readonly omnichannelCustomerAttachmentService: OmnichannelMessageAttachmentsService,
     protected readonly businessEntityAttachmentsService: BusinessEntityAttachmentsService,
     protected readonly businessStorage: BusinessStorage,
-    protected readonly conversationStateManager: SalesAssistantConversationStateService,
+    protected readonly conversationStateManager: ConversationStateService,
     protected readonly unifiedNativeInboxConversationService: UnifiedNativeInboxConversationService,
     protected readonly conversationStorage: ConversationStorage,
     loggerName: string,
@@ -55,7 +58,8 @@ export abstract class BaseNativeInboxChatAdapter implements IChatAdapter {
 
   abstract buildSkilledAgentRunContext(
     tenantId: ObjectId,
-    assistant: SalesBusinessAssistant,
+    businessEntity: BusinessEntityDoc,
+    environmentName: string,
     input: ChannelInput,
     llmConfig: LangchainInitModelConfigDoc,
     abortSignal: AbortSignal,
@@ -69,7 +73,8 @@ export abstract class BaseNativeInboxChatAdapter implements IChatAdapter {
 
   protected async createRunContextWithCommonFields(
     tenantId: ObjectId,
-    assistant: SalesBusinessAssistant,
+    businessEntity: BusinessEntityDoc,
+    environmentName: string,
     conversationHistory: LlmConversationHistoryMessage[],
     llmConfig: LangchainInitModelConfigDoc,
     abortSignal: AbortSignal,
@@ -80,23 +85,18 @@ export abstract class BaseNativeInboxChatAdapter implements IChatAdapter {
       unifiedConversationId
     );
 
-    const businessEntity = await this.businessStorage.getBusinessEntityById(
-      tenantId,
-      assistant.businessEntityId
-    );
-
-    if (!businessEntity) {
-      throw new Error(`Business entity not found: ${assistant.businessEntityId}`);
-    }
-
     const integrations = await this.businessStorage.findAllIntegrationsByBusinessEntity(
       businessEntity._id
     );
 
+    const envHead = businessEntity.codeBase?.environments[environmentName];
+    const salesAssistantQuickConfig = envHead?.salesAssistantQuickConfig ?? DEFAULT_SALES_ASSISTANT_QUICK_CONFIG;
+
     const context: Omit<ISkilledAgentRunContext, 'channelContext'> = {
       tenantId,
-      assistant,
       businessEntity,
+      environmentName,
+      salesAssistantQuickConfig,
       integrations,
       customerName: undefined,
       conversationState,
@@ -126,7 +126,7 @@ export abstract class BaseNativeInboxChatAdapter implements IChatAdapter {
     }
 
     // Priority 2: Sales assistant level (fallback)
-    return context.assistant?.quickConfig?.sendingMessageMode || SendingMessageMode.SILENT;
+    return context.salesAssistantQuickConfig?.sendingMessageMode || SendingMessageMode.SILENT;
   }
 
   /**
@@ -164,7 +164,7 @@ export abstract class BaseNativeInboxChatAdapter implements IChatAdapter {
         let role: LlmMessageRole;
         if (dbMessage.direction === MessageDirection.INBOUND) {
           role = LlmMessageRole.User;
-        } else if (dbMessage.sender?.type === SenderTypeEnum.AI_SALES_ASSISTANT) {
+        } else if (dbMessage.sender?.type === SenderTypeEnum.AI_CHAT_AGENT) {
           role = LlmMessageRole.Assistant;
         } else {
           // Human agent or other outbound messages

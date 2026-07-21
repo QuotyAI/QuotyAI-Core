@@ -371,9 +371,6 @@ export const GetLLMRunsByAssistantResponseSchema = z.object({
     llmRuns: z.array(LLMRunResponseSchema).meta({
         description: 'List of LLM runs',
     }),
-    assistantId: z.string().meta({
-        description: 'Assistant identifier',
-    }),
 }).strip().meta({ ref: 'GetLLMRunsByAssistantResponse' });
 export type GetLLMRunsByAssistantResponse = z.infer<typeof GetLLMRunsByAssistantResponseSchema>;
 

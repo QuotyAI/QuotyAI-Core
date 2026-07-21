@@ -15,8 +15,6 @@ import { ExternalChatwootAccountDoc } from '../collections/omnichannel.collectio
 import { SalesAssistantPlaygroundTestDialogDoc } from '../collections/assistants.collections.js';
 import { ExternalChatwootReviewedConversationDoc } from '../collections/omnichannel.collections.js';
 import { ChatwootInboxBridgeDoc } from '../collections/omnichannel.collections.js';
-import { ManagementAssistantDoc } from '../collections/assistants.collections.js';
-import { SalesAssistantDoc } from '../collections/assistants.collections.js';
 import { SalesAssistantConversationStateDoc } from '../collections/assistants.collections.js';
 import { VoiceInboxSessionDoc } from '../collections/omnichannel.collections.js';
 import { VoiceInboxDoc } from '../collections/omnichannel.collections.js';
@@ -116,16 +114,8 @@ export class QuotyAIMongoDb extends Db {
     return this.collection<UserTenantDoc>('user-tenants');
   }
 
-  public get salesAssistantsCollection() {
-    return this.collection<SalesAssistantDoc>('sales-assistants');
-  }
-
-  public get salesAssistantConversationStatesCollection() {
-    return this.collection<SalesAssistantConversationStateDoc>('sales-assistant-conversation-states');
-  }
-
-  public get managementAssistantsCollection() {
-    return this.collection<ManagementAssistantDoc>('management-assistants');
+  public get businessEntityConversationStatesCollection() {
+    return this.collection<SalesAssistantConversationStateDoc>('business-entity-conversation-states');
   }
 
   public get chatwootInboxBridgesCollection() {
@@ -140,8 +130,8 @@ export class QuotyAIMongoDb extends Db {
     return this.collection<ExternalChatwootReviewedConversationDoc>('external-chatwoot-reviewed-conversations');
   }
 
-  public get salesAssistantRunsCollection() {
-    return this.collection<SalesAssistantPipelineRunDoc>('sales-assistant-pipeline-runs');
+  public get pipelineRunsCollection() {
+    return this.collection<SalesAssistantPipelineRunDoc>('pipeline-runs');
   }
 
   public get langchainObservabilityRunsCollection() {

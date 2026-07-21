@@ -81,19 +81,17 @@ export { BusinessEntityAttachmentsService } from './services/businesses/business
 export { SocialMediaScraperService } from './services/businesses/social-media-scraper.service.js';
 
 // ─── Assistant Services ──────────────────────────────────────────────────────
-export { SalesAssistantPlaygroundService } from './services/assistants/sales-assistant-playground.service.js';
-export { ManagementAssistantBuilderService, ManagementAssistantBuilderService as ManagementAssistantBuilder } from './services/assistants/management-assistant.builder.js';
-export { ManagementBusinessAssistantChatbot, ManagementBusinessAssistantChatbot as ManagementAssistantChatbot } from './services/assistants/management-assistant.chatbot.js';
-export { UnifiedSalesAssistantChatbotService } from './services/assistants/unified-sales-assistant-chatbot.service.js';
-export { SalesAssistantConversationStateService } from './services/assistants/sales-assistant-conversation-state.service.js';
+export { PlaygroundService } from './services/assistants/sales-assistant-playground.service.js';
+export { UnifiedChatbotService } from './services/assistants/unified-sales-assistant-chatbot.service.js';
+export { ConversationStateService } from './services/assistants/sales-assistant-conversation-state.service.js';
 export { SilentSuggestionService } from './services/assistants/unified-sales-assistant-chatbot-helpers/silent-suggestion.service.js';
 
 // ─── Skill Services ─────────────────────────────────────────────────────────
-export { SalesAssistantSkillScaffoldService } from './services/assistants/sales-assistant-skill-scaffold.service.js';
+export { SkillScaffoldService } from './services/assistants/sales-assistant-skill-scaffold.service.js';
 
 // ─── Observability Services ──────────────────────────────────────────────────
 export { LangchainObservabilityService } from './services/observability/langchain-observability.service.js';
-export { SalesAssistantPipelineRunRecorderService } from './services/observability/sales-assistant-pipeline-run-recorder.service.js';
+export { PipelineRunRecorderService } from './services/observability/sales-assistant-pipeline-run-recorder.service.js';
 
 // ─── Sales Assistant Skill Builder Deep Agent ────────────────────────────────
 export { buildSalesAssistantSkillBuilderDeepAgent } from './ai-agents/sales-assistant-skill-builder/sales-assistant-skill-builder-deep-agent.js';
@@ -139,7 +137,7 @@ export { MongoFileStoreBackend } from './storage/codebase/mongo-file-store-backe
 export { BusinessCodeBaseStorageService } from './storage/codebase/business-code-base-ide.service.js';
 export { SkillMetadataService } from './storage/codebase/skill-metadata.service.js';
 export type { FileStoreBackend, PutBytes } from './storage/codebase/file-store-backend.interface.js';
-export { SalesAssistantSkillsService } from './services/assistants/sales-assistant-skills.service.js';
+export { SkillsService } from './services/assistants/sales-assistant-skills.service.js';
 
 // ─── Omnichannel Services ────────────────────────────────────────────────────
 export { ChatwootInboxBridgeService } from './services/omnichannel/chatwoot/chatwoot-inbox-bridge.service.js';
@@ -176,7 +174,6 @@ export * from './collections/index.js';
 export { ConversationStorage } from './storage/omnichannel/conversation-storage.js';
 export { ChatwootStorage } from './storage/omnichannel/chatwoot-storage.js';
 export { AssistantStorage } from './storage/assistants/assistant-storage.js';
-export { ManagementAssistantStorage } from './storage/assistants/management-assistant-storage.js';
 export { BusinessStorage } from './storage/businesses/business-storage.js';
 export { TenantStorage } from './storage/tenant-storage.js';
 export { ApiKeyStorage } from './storage/api-key-storage.js';

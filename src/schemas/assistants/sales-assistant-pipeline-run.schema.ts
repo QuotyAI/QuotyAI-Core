@@ -143,7 +143,6 @@ export const SalesAssistantPipelineRunSchema = z.object({
   _id: MongoDbIdParamSchema.optional().meta({ description: 'Document ID' }),
   tenantId: MongoDbIdParamSchema.meta({ description: 'Tenant ID' }),
   businessEntityId: MongoDbIdParamSchema.meta({ description: 'Business entity ID' }),
-  assistantId: MongoDbIdParamSchema.meta({ description: 'Assistant ID' }),
   conversationId: UnifiedConversationIdSchema.optional().meta({ description: 'Conversation ID' }),
   channelType: UnifiedInboxChannelTypeSchema.optional().meta({ description: 'Channel type' }),
   customerMessage: z.string().optional().meta({ description: 'Customer message that triggered the run' }),
@@ -168,7 +167,6 @@ export const SalesAssistantPipelineRunResponseSchema = z.object({
   _id: MongoDbIdParamSchema.meta({ description: 'Document ID' }),
   tenantId: MongoDbIdParamSchema.meta({ description: 'Tenant ID' }),
   businessEntityId: MongoDbIdParamSchema.meta({ description: 'Business entity ID' }),
-  assistantId: MongoDbIdParamSchema.meta({ description: 'Assistant ID' }),
   conversationId: UnifiedConversationIdSchema.optional().meta({ description: 'Conversation ID' }),
   channelType: z.string().optional().meta({ description: 'Channel type' }),
   customerMessage: z.string().optional().meta({ description: 'Customer message that triggered the run' }),
@@ -192,7 +190,7 @@ export const GetSalesAssistantPipelineRunsByConversationResponseSchema = z.objec
  */
 export const GetSalesAssistantPipelineRunsByAssistantResponseSchema = z.object({
   salesAssistantPipelineRuns: z.array(SalesAssistantPipelineRunResponseSchema).meta({ description: 'List of assistant pipeline runs for the assistant' }),
-  assistantId: MongoDbIdParamSchema.meta({ description: 'Assistant ID' }),
+  businessEntityId: MongoDbIdParamSchema.meta({ description: 'Business entity ID' }),
 }).strip().meta({ ref: 'GetSalesAssistantPipelineRunsByAssistantResponse' });
 
 /**

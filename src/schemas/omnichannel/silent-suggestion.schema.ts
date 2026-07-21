@@ -21,10 +21,6 @@ export const SilentSuggestionResponseSchema = z.object({
     description: 'AI-generated suggestion text for the agent to send to the customer',
     example: 'Thank you for your interest! Our deluxe room is available at $150/night with breakfast included.',
   }),
-  assistantId: z.string().meta({
-    description: 'ID of the assistant that generated the suggestion',
-    example: '507f1f77bcf86cd799439011',
-  }),
   assistantName: z.string().meta({
     description: 'Name of the assistant that generated the suggestion',
     example: 'Sales Assistant',

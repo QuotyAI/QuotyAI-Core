@@ -22,12 +22,12 @@ export class NativeInboxHandoverHandler {
         input: HandoverRequestDoc,
         context: ISkilledAgentRunContext
     ): Promise<{ success: boolean; message?: string; reason?: string; error?: string }> {
-        this.logger.debug('Executing native inbox handover', { input, conversationId: context.unifiedConversationId, assistantId: context.assistant._id });
+        this.logger.debug('Executing native inbox handover', { input, conversationId: context.unifiedConversationId, businessEntityId: context.businessEntity._id });
 
         try {
             const conversationId = NativeInboxConversationIdSchema.parse(context.unifiedConversationId);
             const tenantId = context.tenantId;
-            const assistantId = context.assistant._id;
+            const businessEntityId = context.businessEntity._id;
             const assistantRole = AssistantRole.SALES;
 
             // Fetch the conversation to get inboxId and channel
@@ -54,7 +54,7 @@ export class NativeInboxHandoverHandler {
             await this.unifiedNativeInboxConversationService.updateNativeInboxConversationHandover(
                 tenantId,
                 conversationId,
-                assistantId,
+                businessEntityId,
                 assistantRole,
                 handoverData
             );
@@ -77,7 +77,7 @@ export class NativeInboxHandoverHandler {
                 handoverMessageText,
                 InternalMessageType.HANDOVER,
                 {
-                    assistantId,
+                    businessEntityId,
                     assistantRole,
                     handedOverBy: handoverData.handedOverBy,
                     reason: handoverData.reason,

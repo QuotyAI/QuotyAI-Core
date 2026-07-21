@@ -41,8 +41,6 @@ export interface SalesAssistantConversationStateDoc {
 
   conversationId: UnifiedConversationId;
 
-  assistantId?: string;
-
   createdAt: Date;
 
   updatedAt: Date;
@@ -60,30 +58,6 @@ export interface SalesAssistantConversationStateDoc {
   handoverState?: HandoverStateDoc;
 }
 
-export interface SalesAssistantDoc {
-  _id: ObjectId;
-
-  tenantId: ObjectId;
-
-  businessEntityId: ObjectId;
-
-  name: string;
-
-  description?: string;
-
-  codeBaseEnvironment?: string;
-
-  quickConfig: SalesAssistantQuickConfigDoc;
-
-  isActive: boolean;
-
-  createdAt: Date;
-
-  updatedAt?: Date;
-
-  deletedAt?: Date;
-}
-
 export interface ManagementNotificationReceiverSettingsDoc {
   inboxBridgeId: string;
   chatwootConversationId: number;
@@ -97,40 +71,12 @@ export interface BusinessEntityManagementConfigDoc {
   handoverEventReceivers?: ManagementNotificationReceiverSettingsDoc[];
 }
 
-export interface ManagementAssistantDoc {
-  _id: ObjectId;
-
-  tenantId: ObjectId;
-
-  businessEntityId: ObjectId;
-
-  name: string;
-
-  description?: string;
-
-  preferredLanguageCode?: string;
-
-  isActive: boolean;
-
-  managementConfigSnapshot?: BusinessEntityManagementConfigDoc;
-
-  notificationSettings?: ManagementNotificationReceiverSettingsDoc[];
-
-  createdAt: Date;
-
-  updatedAt?: Date;
-
-  deletedAt?: Date;
-}
-
 export interface SalesAssistantPlaygroundTestDialogDoc {
   _id: ObjectId;
 
   tenantId: ObjectId;
 
   businessEntityId: ObjectId;
-
-  assistantId?: ObjectId;
 
   name: string;
 

@@ -403,8 +403,9 @@ export class ExternalChatwootService {
         chatwootAccountId: fullAccount.accountId,
         apiKeyId: createDto.apiKeyId,
         isActive: true,
-        assistantId: createDto.assistantId || undefined,
         assistantRole: createDto.assistantRole,
+        businessEntityId: createDto.businessEntityId || undefined,
+        environmentName: createDto.environmentName || undefined,
       });
 
       // Get API key for webhook URL construction
@@ -508,8 +509,12 @@ export class ExternalChatwootService {
       };
 
       // Add optional fields if provided
-      if (connectDto.assistantId) {
-        botDocument.assistantId = new ObjectId(connectDto.assistantId);
+      if (connectDto.businessEntityId) {
+        botDocument.businessEntityId = new ObjectId(connectDto.businessEntityId);
+      }
+
+      if (connectDto.environmentName) {
+        botDocument.environmentName = connectDto.environmentName;
       }
 
       if (connectDto.assistantRole) {
@@ -526,8 +531,9 @@ export class ExternalChatwootService {
         chatwootAccountId: fullAccount.accountId,
         chatwootAgentBotAccessToken: connectDto.botAccessToken,
         apiKeyId: new ObjectId(connectDto.apiKeyId),
-        ...(connectDto.assistantId ? { assistantId: new ObjectId(connectDto.assistantId) } : {}),
-        ...(connectDto.assistantRole ? { assistantRole: connectDto.assistantRole as any } : {}),
+        assistantRole: connectDto.assistantRole as AssistantRoleEnum | undefined,
+        businessEntityId: connectDto.businessEntityId ? new ObjectId(connectDto.businessEntityId) : undefined,
+        environmentName: connectDto.environmentName,
       });
 
       this.logger.info(`Connected external Chatwoot inbox with ID: ${created._id}`);
@@ -550,8 +556,9 @@ export class ExternalChatwootService {
       chatwootAccountId: number;
       apiKeyId: string;
       isActive: boolean;
-      assistantId?: string;
-      assistantRole?: string;
+      businessEntityId?: string;
+      environmentName?: string;
+      assistantRole?: AssistantRoleEnum;
     }
   ): Promise<ExternalChatwootInboxBridge> {
     this.logger.info(`Creating external Chatwoot inbox document for tenant: ${tenantId}`);
@@ -567,8 +574,9 @@ export class ExternalChatwootService {
         chatwootAgentBotAccessToken: '', // Will be updated after agent bot creation
         chatwootAccountId: botData.chatwootAccountId,
         apiKeyId: new ObjectId(botData.apiKeyId),
-        ...(botData.assistantId ? { assistantId: new ObjectId(botData.assistantId) } : {}),
-        ...(botData.assistantRole ? { assistantRole: botData.assistantRole as any } : {}),
+        ...(botData.businessEntityId ? { businessEntityId: new ObjectId(botData.businessEntityId) } : {}),
+        ...(botData.environmentName ? { environmentName: botData.environmentName } : {}),
+        ...(botData.assistantRole ? { assistantRole: botData.assistantRole } : {}),
       });
 
       this.logger.info(`Created external Chatwoot inbox document with ID: ${created._id}`);

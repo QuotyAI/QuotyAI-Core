@@ -2,7 +2,7 @@ import { ObjectId } from 'mongodb';
 import { Currency } from '../handbooks/currencies.handbook.js';
 import { PaymentMethod, ReceiptType, SocialMediaPlatform, Industry, IntegrationType, DialogQuality, SkillLanguage, FactTagEnum, ImageQuality, TextDensity, ImageOrientation } from '../schemas/enums.schema.js';
 import { ExtractedEntity } from '../schemas/businesses/ocr.schema.js';
-import { BusinessEntityManagementConfigDoc, ManagementNotificationReceiverSettingsDoc, SalesAssistantQuickConfigDoc } from './assistants.collections.js';
+import { BusinessEntityManagementConfigDoc, ManagementNotificationReceiverSettingsDoc } from './assistants.collections.js';
 import { Money, ReceiptMenuItemDoc } from './common.collections.js';
 import { BusinessCodeBaseHeadDoc } from './business-code-base.collections.js';
 
@@ -27,9 +27,7 @@ export interface BusinessEntityDoc {
 
   customAttributes?: Record<string, unknown>;
 
-  salesAssistantQuickConfig?: SalesAssistantQuickConfigDoc;
-
-  managementConfig?: BusinessEntityManagementConfigDoc;
+  managementAssistantConfig?: BusinessEntityManagementConfigDoc;
 
   notificationSettings?: ManagementNotificationReceiverSettingsDoc[];
 

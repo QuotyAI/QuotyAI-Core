@@ -70,7 +70,7 @@ export class AiOrderInputExtractionFromDialogAgentService {
       // Create decoupled trace session + tracer
       const { session, tracer, traceId } = await this.langchainObservabilityService.createTraceSessionAndTracer({
         tenantId: context.tenantId,
-        businessEntityId: context.assistant.businessEntityId,
+        businessEntityId: context.businessEntity._id,
         agentType: 'chat-assistant',
         agentDescription: LLMAgentId.AI_ORDER_INPUT_EXTRACTION,
         llmProvider: llmConfig.provider,

@@ -94,7 +94,7 @@ export class CrossTenantAnalyticalEventNotificationService {
         return `Inbox connected: Channel ${inboxConnected.payload.channel} (ID: ${inboxConnected.payload.inboxId})`;
       case CrossTenantAnalyticalEventType.ASSISTANT_DEPLOYED:
         const assistantDeployed = event;
-        return `Assistant deployed: ${assistantDeployed.payload.name} (ID: ${assistantDeployed.payload.assistantId})`;
+        return `Assistant deployed: ${assistantDeployed.payload.name} (ID: ${assistantDeployed.payload.businessEntityId})`;
       case CrossTenantAnalyticalEventType.INTEGRATION_ADDED:
         const integrationAdded = event;
         let message = `Integration added: Type ${integrationAdded.payload.integrationType}`;

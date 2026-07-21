@@ -3,15 +3,32 @@ import { ObjectId } from 'mongodb';
 import { getLogger } from '@logtape/logtape';
 import { createRequire } from 'node:module';
 import { QuotyAIMongoDb } from '../../config/database.config.js';
+import {
+  computeNextVersion,
+  collectDirtySkillNames,
+  type SkillChangeType,
+} from '../../ai-agents/sales-assistant-skill-builder/utils/semver-bump.js';
 
 const logger = getLogger(['skill-metadata-service']);
 
 const require = createRequire(import.meta.url);
-const semver = require('semver') as { satisfies(version: string, range: string): boolean };
+const semver = require('semver') as {
+  satisfies(version: string, range: string): boolean;
+};
+
+export type { SkillChangeType } from '../../ai-agents/sales-assistant-skill-builder/utils/semver-bump.js';
 
 export interface SkillStatus {
   versions: Record<string, string>;
   dependencies: Record<string, Record<string, string>>;
+  dirtySkills: string[];
+}
+
+export interface BumpSkillVersionResult {
+  version: string;
+  /** Skills other than the edited one that need regeneration. */
+  staleSkills: string[];
+  /** Full dirty set after this update (includes the edited skill). */
   dirtySkills: string[];
 }
 
@@ -37,6 +54,58 @@ export class SkillMetadataService {
     };
   }
 
+  /**
+   * Auto-bump a skill version (semver) and mark dirty for staging.
+   * Always marks the edited skill dirty so resources are regenerated.
+   * major/minor also mark graph dependents dirty; patch only marks range-stale dependents.
+   */
+  async bumpSkillVersion(
+    stagingAreaId: ObjectId,
+    skillName: string,
+    changeType: SkillChangeType = 'patch',
+    dependencies?: Record<string, string>,
+  ): Promise<BumpSkillVersionResult> {
+    const status = await this.getSkillStatus(stagingAreaId);
+    const current = status.versions[skillName] ?? '0.0.0';
+    const newVersion = computeNextVersion(current, changeType);
+
+    logger.info('bumpSkillVersion {skillName} {from} → {to} ({changeType})', {
+      skillName,
+      from: current,
+      to: newVersion,
+      changeType,
+    });
+
+    const setFields: Record<string, unknown> = {
+      [`skillVersions.${skillName}`]: newVersion,
+      updatedAt: new Date(),
+    };
+    if (dependencies !== undefined) {
+      setFields[`skillDependencies.${skillName}`] = dependencies;
+    }
+
+    await this.stagingAreas.updateOne(
+      { _id: stagingAreaId },
+      { $set: setFields },
+    );
+
+    const toDirty = await this.collectDirtySkills(stagingAreaId, skillName, newVersion, changeType);
+    await this.markDirty(stagingAreaId, toDirty);
+
+    const updated = await this.getSkillStatus(stagingAreaId);
+    const staleSkills = toDirty.filter((s) => s !== skillName);
+
+    return {
+      version: newVersion,
+      staleSkills,
+      dirtySkills: updated.dirtySkills,
+    };
+  }
+
+  /**
+   * Explicit version set (legacy / advanced). Always marks the skill itself dirty
+   * and cascade-marks dependents (treated as a minor-or-greater change).
+   */
   async updateSkillVersion(
     stagingAreaId: ObjectId,
     skillName: string,
@@ -56,12 +125,10 @@ export class SkillMetadataService {
       },
     );
 
-    const staleSkills = await this.detectStaleSkills(stagingAreaId, skillName, newVersion);
-    if (staleSkills.length > 0) {
-      await this.markDirty(stagingAreaId, staleSkills);
-    }
+    const toDirty = await this.collectDirtySkills(stagingAreaId, skillName, newVersion, 'minor');
+    await this.markDirty(stagingAreaId, toDirty);
 
-    return staleSkills;
+    return toDirty.filter((s) => s !== skillName);
   }
 
   async detectStaleSkills(
@@ -90,20 +157,27 @@ export class SkillMetadataService {
     return stale;
   }
 
+  /** All skills that declare a dependency on `skillName`. */
+  async findDependents(stagingAreaId: ObjectId, skillName: string): Promise<string[]> {
+    const stagingArea = await this.stagingAreas.findOne({ _id: stagingAreaId });
+    if (!stagingArea?.skillDependencies) return [];
+
+    const dependencies = (stagingArea.skillDependencies ?? {}) as Record<string, Record<string, string>>;
+    return Object.entries(dependencies)
+      .filter(([, deps]) => skillName in deps)
+      .map(([skill]) => skill);
+  }
+
   async validateCommit(stagingAreaId: ObjectId): Promise<{ ready: boolean; missing: string[] }> {
     const stagingArea = await this.stagingAreas.findOne({ _id: stagingAreaId });
     if (!stagingArea) return { ready: false, missing: ['Staging area not found'] };
 
     const missing: string[] = [];
 
-    // Check all dirty skills have pending edits
-    for (const skill of stagingArea.dirtySkills ?? []) {
-      const hasEdit = (stagingArea.pendingEdits ?? []).some(
-        (e: { key: string }) => e.key.includes(`/${skill}/`),
+    if ((stagingArea.dirtySkills ?? []).length > 0) {
+      missing.push(
+        `Dirty skills remaining: ${(stagingArea.dirtySkills as string[]).join(', ')}. Run skill-code-generator first.`,
       );
-      if (!hasEdit) {
-        missing.push(`${skill} needs regeneration`);
-      }
     }
 
     // Check all dependency ranges are satisfied
@@ -122,6 +196,7 @@ export class SkillMetadataService {
   }
 
   async markDirty(stagingAreaId: ObjectId, skillNames: string[]): Promise<void> {
+    if (skillNames.length === 0) return;
     logger.info('markDirty {skills}', { skills: skillNames });
     await this.stagingAreas.updateOne(
       { _id: stagingAreaId },
@@ -141,5 +216,22 @@ export class SkillMetadataService {
         $set: { updatedAt: new Date() },
       } as any,
     );
+  }
+
+  private async collectDirtySkills(
+    stagingAreaId: ObjectId,
+    skillName: string,
+    newVersion: string,
+    changeType: SkillChangeType,
+  ): Promise<string[]> {
+    const rangeStale = await this.detectStaleSkills(stagingAreaId, skillName, newVersion);
+    const graphDependents = await this.findDependents(stagingAreaId, skillName);
+    return collectDirtySkillNames({
+      skillName,
+      newVersion,
+      changeType,
+      rangeStale,
+      graphDependents,
+    });
   }
 }

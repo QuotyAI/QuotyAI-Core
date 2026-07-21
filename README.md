@@ -10,7 +10,7 @@ This package contains the core business logic, schemas, AI agents, services, and
 |--------|-------------|
 | `services/` | Business logic services (tenants, businesses, dialogs, assistants, AI agents, omnichannel) |
 | `schemas/` | Zod validation schemas for all domain objects |
-| `ai-agents/` | LangChain-based AI agents for sales, OCR, coding, business facts, and more |
+| `ai-agents/` | LangChain-based AI agents for sales, OCR, coding, business facts, and more — see [`ai-agents/sales-assistant-skill-builder/README.md`](./src/ai-agents/sales-assistant-skill-builder/README.md) for the skill builder architecture |
 | `models/` | MongoDB/MongoDB-compatible data model TypeScript types |
 | `auth/` | Auth provider interfaces (no concrete implementations with secrets) |
 | `config/` | Environment configuration helpers and database connection |
@@ -92,4 +92,4 @@ npm run check
 
 ## License
 
-MIT — see [LICENSE](./LICENSE) for details.
+Business Source License 1.1 (BSL 1.1) — see [LICENSE](./LICENSE) for details. Converts to GPL v2.0+ on 2030-01-01.

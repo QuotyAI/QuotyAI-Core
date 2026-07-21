@@ -1,6 +1,5 @@
-import { SalesBusinessAssistant } from '../../../schemas/assistants/sales-assistants.schema.js';
-import { BusinessEntityIntegrationDoc } from '../../../collections/businesses.collections.js';
-import { SalesAssistantConversationStateDoc } from '../../../collections/assistants.collections.js';
+import { BusinessEntityIntegrationDoc, BusinessEntityDoc } from '../../../collections/businesses.collections.js';
+import { SalesAssistantConversationStateDoc, SalesAssistantQuickConfigDoc } from '../../../collections/assistants.collections.js';
 import { SchedulingTransformationResult } from '../../../collections/common.collections.js';
 import { OrderValidationResult } from '../../../collections/common.collections.js';
 import { QuoteResult } from '../../../collections/common.collections.js';
@@ -62,8 +61,9 @@ export type UnifiedChannelContext =
 
 export interface ISkilledAgentRunContext {
   tenantId: ObjectId;
-  assistant: SalesBusinessAssistant;
-  businessEntity: BusinessEntity;
+  businessEntity: BusinessEntityDoc;
+  environmentName: string;
+  salesAssistantQuickConfig: SalesAssistantQuickConfigDoc;
   integrations: BusinessEntityIntegrationDoc[];
   customerName?: string;
   conversationState?: SalesAssistantConversationStateDoc;
@@ -83,9 +83,8 @@ export interface IAttachmentSkillContext extends ISkilledAgentRunContext {
 }
 
 export interface SessionStartedEventData {
-  assistantId: string;
-  assistantName: string;
   businessEntityId: string;
+  businessEntityName: string;
 }
 
 export interface MessageReceivedEventData {

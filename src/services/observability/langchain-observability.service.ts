@@ -336,12 +336,12 @@ export class LangchainObservabilityService {
         return docs.map((doc) => this.mapToLLMRunResponse(doc));
     }
 
-    async getByAssistantId(
+    async getByBusinessEntityId(
         tenantId: ObjectId,
-        assistantId: ObjectId,
+        businessEntityId: ObjectId,
         options?: { limit?: number; before?: Date },
     ): Promise<LLMRunResponse[]> {
-        const docs = await this.observabilityStorage.findObservabilityRunsByAssistantId(tenantId, assistantId, options);
+        const docs = await this.observabilityStorage.findObservabilityRunsByBusinessEntityId(tenantId, businessEntityId, options);
         return docs.map((doc) => this.mapToLLMRunResponse(doc));
     }
 

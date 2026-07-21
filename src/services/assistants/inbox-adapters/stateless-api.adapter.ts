@@ -7,9 +7,10 @@ import { ISkilledAgentRunContext, IStatelessApiChannelContext } from '../../../a
 import { OmnichannelMessageAttachmentsService } from '../../omnichannel/shared/omnichannel-message-attachments.service.js';
 import { BusinessStorage } from '../../../storage/businesses/business-storage.js';
 import { BusinessEntityAttachmentsService } from '../../businesses/business-entity-attachments.service.js';
-import { SalesAssistantConversationStateService } from '../sales-assistant-conversation-state.service.js';
+import { ConversationStateService } from '../sales-assistant-conversation-state.service.js';
 import { LlmConversationHistoryMessage, UnifiedConversationId } from '../../../schemas/common.schema.js';
-import { SalesAssistantConversationState, SalesBusinessAssistant } from '../../../schemas/assistants/sales-assistants.schema.js';
+import { SalesAssistantConversationState } from '../../../schemas/assistants/sales-assistants.schema.js';
+import { BusinessEntityDoc } from '../../../collections/businesses.collections.js';
 import { UnifiedNativeInboxConversationService } from '../../omnichannel/unified-native-inbox-conversation.service.js';
 import { ConversationStorage } from '../../../storage/omnichannel/conversation-storage.js';
 import { ObjectId } from 'mongodb';
@@ -31,7 +32,7 @@ export class StatelessApiAdapter extends BaseNativeInboxChatAdapter implements I
     omnichannelMessageAttachmentsService: OmnichannelMessageAttachmentsService,
     businessEntityAttachmentsService: BusinessEntityAttachmentsService,
     businessStorage: BusinessStorage,
-    salesAssistantConversationStateService: SalesAssistantConversationStateService,
+    salesAssistantConversationStateService: ConversationStateService,
     unifiedConversationService: UnifiedNativeInboxConversationService,
     conversationStorage: ConversationStorage,
   ) {
@@ -61,7 +62,8 @@ export class StatelessApiAdapter extends BaseNativeInboxChatAdapter implements I
 
   async buildSkilledAgentRunContext(
     tenantId: ObjectId,
-    assistant: SalesBusinessAssistant,
+    businessEntity: BusinessEntityDoc,
+    environmentName: string,
     input: ChannelInput,
     llmConfig: LangchainInitModelConfigDoc,
     abortSignal: AbortSignal
@@ -76,7 +78,8 @@ export class StatelessApiAdapter extends BaseNativeInboxChatAdapter implements I
 
     const baseContext = await this.createRunContextWithCommonFields(
       tenantId,
-      assistant,
+      businessEntity,
+      environmentName,
       conversationHistory,
       llmConfig,
       abortSignal,

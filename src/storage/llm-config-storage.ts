@@ -40,7 +40,6 @@ export interface LlmConfigOverride {
   llmModelConfigIds: ObjectId[];
   selectionStrategy: LlmSelectionStrategy;
   agentId?: string;
-  assistantId?: ObjectId;
   conversationId?: string;
   inboxId?: string;
   businessEntityId?: ObjectId;
@@ -108,7 +107,6 @@ export interface CreateOverrideInput {
   llmModelConfigIds: ObjectId[];
   selectionStrategy: LlmSelectionStrategy;
   agentId?: string;
-  assistantId?: ObjectId;
   conversationId?: string;
   inboxId?: string;
   businessEntityId?: ObjectId;
@@ -121,7 +119,6 @@ export interface UpdateOverrideInput {
   llmModelConfigIds?: ObjectId[];
   selectionStrategy?: LlmSelectionStrategy;
   agentId?: string;
-  assistantId?: ObjectId;
   conversationId?: string;
   inboxId?: string;
   businessEntityId?: ObjectId;
@@ -136,7 +133,6 @@ export interface FindOverridesByFilterInput {
   processType?: LLMProcessType;
   agentId?: LLMAgentId;
   level?: LLMOverrideLevel;
-  assistantId?: ObjectId;
   conversationId?: string;
   inboxId?: string;
   businessEntityId?: ObjectId;
@@ -277,7 +273,6 @@ export class LlmConfigStorage {
       llmModelConfigIds: input.llmModelConfigIds,
       selectionStrategy: input.selectionStrategy,
       agentId: input.agentId,
-      assistantId: input.assistantId,
       conversationId: input.conversationId,
       inboxId: input.inboxId,
       businessEntityId: input.businessEntityId,
@@ -292,7 +287,6 @@ export class LlmConfigStorage {
     if (filter.tenantId) query.tenantId = filter.tenantId;
     if (filter.processType) query.processType = filter.processType;
     if (filter.level) query.level = filter.level;
-    if (filter.assistantId) query.assistantId = filter.assistantId;
     if (filter.conversationId) query.conversationId = filter.conversationId;
     if (filter.inboxId) query.inboxId = filter.inboxId;
     if (filter.businessEntityId) query.businessEntityId = filter.businessEntityId;
@@ -312,7 +306,6 @@ export class LlmConfigStorage {
     if (input.llmModelConfigIds !== undefined) updateFields.llmModelConfigIds = input.llmModelConfigIds;
     if (input.selectionStrategy !== undefined) updateFields.selectionStrategy = input.selectionStrategy;
     if (input.agentId !== undefined) updateFields.agentId = input.agentId;
-    if (input.assistantId !== undefined) updateFields.assistantId = input.assistantId;
     if (input.conversationId !== undefined) updateFields.conversationId = input.conversationId;
     if (input.inboxId !== undefined) updateFields.inboxId = input.inboxId;
     if (input.businessEntityId !== undefined) updateFields.businessEntityId = input.businessEntityId;
@@ -381,7 +374,6 @@ export class LlmConfigStorage {
       llmModelConfigIds: doc.llmModelConfigIds,
       selectionStrategy: doc.selectionStrategy,
       agentId: doc.agentId,
-      assistantId: doc.assistantId,
       conversationId: doc.conversationId,
       inboxId: doc.inboxId,
       businessEntityId: doc.businessEntityId,

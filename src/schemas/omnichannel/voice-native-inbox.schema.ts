@@ -27,7 +27,7 @@ export type VoiceSettings = z.infer<typeof VoiceSettingsSchema>;
 export const CreateVoiceInboxSchema = z.object({
     name: z.string().min(1).meta({ description: 'Name of the voice inbox' }),
     voiceSettings: VoiceSettingsSchema.optional(),
-    assistantId: z.string().optional(),
+    businessEntityId: z.string().optional(),
     agentName: z.string().optional(),
 }).meta({ ref: 'CreateVoiceInbox' });
 export type CreateVoiceInbox = z.infer<typeof CreateVoiceInboxSchema>;
@@ -38,7 +38,7 @@ export type CreateVoiceInbox = z.infer<typeof CreateVoiceInboxSchema>;
 export const UpdateVoiceInboxSchema = z.object({
     name: z.string().optional(),
     voiceSettings: VoiceSettingsSchema.optional(),
-    assistantId: z.string().optional(),
+    businessEntityId: z.string().optional(),
     agentName: z.string().optional(),
     status: InboxStatusSchema.optional(),
 }).meta({ ref: 'UpdateVoiceInbox' });
@@ -53,7 +53,7 @@ export const StartCallSchema = z.object({
     voiceInboxId: z.string().optional(),
     language: VoiceLanguageSchema.optional(),
     businessEntityId: MongoDbIdParamSchema.meta({ description: 'Business entity ID' }),
-    salesAssistantId: MongoDbIdParamSchema.meta({ description: 'Sales assistant ID' }),
+    environmentName: z.string().meta({ description: 'Code-base environment name' }),
 }).meta({ ref: 'StartCall' });
 export type StartCall = z.infer<typeof StartCallSchema>;
 
@@ -70,7 +70,7 @@ export const VoiceInboxResponseSchema = z.object({
     name: z.string(),
     status: InboxStatusSchema,
     voiceSettings: VoiceSettingsSchema.optional(),
-    assistantId: MongoDbIdParamSchema.optional(),
+    businessEntityId: MongoDbIdParamSchema.optional(),
     agentName: z.string().optional(),
     createdAt: z.date(),
     updatedAt: z.date().optional(),
@@ -116,7 +116,7 @@ export const VoiceSessionResponseSchema = z.object({
     participants: z.array(CallParticipantSchema).optional(),
     conversationId: z.string().optional(),
     contactId: z.string().optional(),
-    assistantId: z.string().optional(),
+    businessEntityId: z.string().optional(),
     startedAt: z.date(),
     answeredAt: z.date().optional(),
     endedAt: z.date().optional(),

@@ -4,10 +4,11 @@ import { ObjectId } from 'mongodb';
 import { ConversationStorage } from '../../../storage/omnichannel/conversation-storage.js';
 import { FacebookChannelLifecycleService } from './facebook-channel-lifecycle.service.js';
 import { FacebookSdkService } from './facebook-sdk.service.js';
-import { UnifiedSalesAssistantChatbotService } from '../../assistants/unified-sales-assistant-chatbot.service.js';
+import { UnifiedChatbotService } from '../../assistants/unified-sales-assistant-chatbot.service.js';
 import { FacebookChannelInput } from '../../assistants/inbox-adapters/channel-inputs.js';
 import { eventBus } from '../../event-bus.js';
 import { OmnichannelMessageAttachmentsService, RawAttachment, NativeInboxMessageAttachment } from '../shared/omnichannel-message-attachments.service.js';
+import { BusinessCodeBaseEnvironmentName } from '../../../schemas/enums.schema.js';
 import {
     SendMessageResult,
     FacebookWebhookMessage,
@@ -34,7 +35,7 @@ export class FacebookConversationWorkflowService {
         private readonly facebookChannelLifecycleService: FacebookChannelLifecycleService,
         private readonly facebookSdkService: FacebookSdkService,
         private readonly omnichannelMessageAttachmentsService: OmnichannelMessageAttachmentsService,
-        private readonly unifiedSalesAssistantChatbotService: UnifiedSalesAssistantChatbotService,
+        private readonly unifiedSalesAssistantChatbotService: UnifiedChatbotService,
         private readonly llmConfigService: LlmConfigService
     ) { }
 
@@ -74,7 +75,6 @@ export class FacebookConversationWorkflowService {
                 tenantId,
                 conversation._id.toString(),
                 inbox._id.toString(),
-                conversation.aiReplyAssistantAssignment?.assistantId?.toString()
             );
 
             const createdMessage = await this.unifiedConversationService.storeMessage(
@@ -432,7 +432,8 @@ export class FacebookConversationWorkflowService {
             await this.unifiedSalesAssistantChatbotService.processIncomingMessage(
                 NativeInboxChannelType.FACEBOOK,
                 tenantId,
-                new ObjectId(conversation.aiReplyAssistantAssignment!.assistantId),
+                new ObjectId(conversation.aiReplyAssistantAssignment!.businessEntityId),
+                conversation.aiReplyAssistantAssignment!.environmentName || BusinessCodeBaseEnvironmentName.LIVE,
                 channelInput,
                 abortController.signal,
             );
@@ -457,14 +458,12 @@ export class FacebookConversationWorkflowService {
         tenantId: ObjectId,
         conversationId?: string,
         inboxId?: string,
-        assistantId?: string
     ): Promise<NativeInboxMessageAttachment[]> {
         if (rawAttachments.length > 0) {
             try {
                 const llmConfig = await this.llmConfigService.resolve({
-                    processType: LLMProcessType.SALES_ASSISTANT,
+                    processType: LLMProcessType.CHAT_AGENT,
                     tenantId,
-                    agentId: assistantId as any,
                     context: {
                         conversationId,
                         inboxId,

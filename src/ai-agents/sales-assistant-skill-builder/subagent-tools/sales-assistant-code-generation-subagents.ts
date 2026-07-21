@@ -1,7 +1,7 @@
 /**
  * @deprecated This file contains legacy individual code generation subagents.
- * Use the unified `skill-code-generator` subagent defined in
- * `sales-assistant-skill-builder-deep-agent.ts` instead.
+ * Use the unified `skill-code-generator` subagent from
+ * `../subagents/skill-code-generator.ts` (wired in the deep agent factory).
  *
  * This file is kept for backward compatibility with external consumers
  * that import `buildSalesAssistantCodeGenerationSubagents` from the barrel export.

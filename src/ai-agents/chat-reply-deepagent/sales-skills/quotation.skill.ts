@@ -24,13 +24,13 @@ export class QuotationSkill extends BaseSkillAbstract {
     }
 
     public async isActive(context: ISkilledAgentRunContext): Promise<boolean> {
-        if (!context.assistant.quickConfig?.canQuote) return false;
+        if (!context.salesAssistantQuickConfig?.canQuote) return false;
 
         const hasPricingCode = await this.pricingHandler.hasPricingSkill(
-            context.tenantId, context.assistant.businessEntityId,
+            context.tenantId, context.businessEntity._id,
         );
         const hasOrderSchema = await this.pricingHandler.hasOrderSchema(
-            context.tenantId, context.assistant.businessEntityId,
+            context.tenantId, context.businessEntity._id,
         );
 
         return hasPricingCode && hasOrderSchema;
