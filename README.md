@@ -4,18 +4,31 @@
 
 This package contains the core business logic, schemas, AI agents, services, and data models that drive QuotyAI. It is designed to be framework-agnostic — the HTTP/API layer (Hono routes, middleware, server entry) remains separate, so you can integrate the business logic into any Node.js/Bun backend framework.
 
+## Business Context
+
+QuotyAI is a **deterministic sales AI omnichannel platform** with a built-in coding agent. Unlike generic LLM chatbots that hallucinate pricing and business rules, QuotyAI generates actual executable TypeScript business logic (pricing formulas, order validation, scheduling functions) from natural language — delivering 100% consistent, auditable results.
+
+This `@quotyai/core` package is where all that business logic lives. It powers:
+
+- **Deterministic pricing** — AI-generated TypeScript pricing functions with zero hallucinations and full audit trails
+- **Omnichannel sales conversations** — Real-time text (Chatwoot, Facebook, Telegram) and voice (LiveKit) agents with pluggable skills
+- **Knowledge base management** — Owner-facing skill builder that lets businesses define offerings, pricing rules, and workflows
+- **Industry-specific automation** — Not generic "open→resolved" workflows, but real business operations like reservation scheduling, order validation, and quote generation
+
+The platform targets **small businesses and solo entrepreneurs** (cafes, homestays, cleaning services, salons) at $50/month, collapsing the traditional "owner → analyst → developer" chain into a single AI-driven step.
+
 ## What's Included
 
 | Module | Description |
 |--------|-------------|
-| `services/` | Business logic services (tenants, businesses, dialogs, assistants, AI agents, omnichannel) |
-| `schemas/` | Zod validation schemas for all domain objects |
-| `ai-agents/` | LangChain-based AI agents — each with its own README: |
+| `ai-agents/` | LangChain-based AI agents — the core intelligence of the platform: |
 | | ↳ `chat-reply-deepagent/` — Customer-facing sales agent (text + voice) — [README](./src/ai-agents/chat-reply-deepagent/README.md) |
 | | ↳ `sales-assistant-skill-builder/` — Owner-facing skill builder agent — [README](./src/ai-agents/sales-assistant-skill-builder/README.md) |
 | | ↳ `ocr/` — OCR agent |
 | | ↳ `receipts/` — Receipt processing agent |
 | | ↳ `playground/` — Agent playground |
+| `services/` | Business logic services (tenants, businesses, dialogs, assistants, AI agents, omnichannel) |
+| `schemas/` | Zod validation schemas for all domain objects |
 | `models/` | MongoDB/MongoDB-compatible data model TypeScript types |
 | `auth/` | Auth provider interfaces (no concrete implementations with secrets) |
 | `config/` | Environment configuration helpers and database connection |
