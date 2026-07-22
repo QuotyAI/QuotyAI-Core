@@ -1,8 +1,6 @@
 # @quotyai/core
 
-**QuotyAI Core** — The open-source business logic library powering QuotyAI's AI sales assistant platform.
-
-This package contains the core business logic, schemas, AI agents, services, and data models that drive QuotyAI. It is designed to be framework-agnostic — the HTTP/API layer (Hono routes, middleware, server entry) remains separate, so you can integrate the business logic into any Node.js/Bun backend framework.
+**QuotyAI Core** — The open-source business logic library powering QuotyAI's AI sales assistant platform. Framework-agnostic — the HTTP/API layer (Hono routes, middleware, server entry) remains separate.
 
 ## Business Context
 
@@ -27,9 +25,11 @@ The platform targets **small businesses and solo entrepreneurs** (cafes, homesta
 | | ↳ `ocr/` — OCR agent |
 | | ↳ `receipts/` — Receipt processing agent |
 | | ↳ `playground/` — Agent playground |
-| `services/` | Business logic services (tenants, businesses, dialogs, assistants, AI agents, omnichannel) |
-| `schemas/` | Zod validation schemas for all domain objects |
+| `services/` | Business logic services — [README](./src/services/README.md) |
+| `schemas/` | Zod validation schemas — [README](./src/schemas/README.md) |
 | `models/` | MongoDB/MongoDB-compatible data model TypeScript types |
+| `collections/` | MongoDB document type definitions — [README](./src/collections/README.md) |
+| `storage/` | Multi-collection CRUD layer — [README](./src/storage/README.md) |
 | `auth/` | Auth provider interfaces (no concrete implementations with secrets) |
 | `config/` | Environment configuration helpers and database connection |
 | `utils/` | Utility functions |

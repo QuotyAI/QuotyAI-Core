@@ -29,7 +29,7 @@ A two-tier AI agent system for managing a business's sales assistant knowledge b
 │  (codegen subagent)         │    │  (requires human approval)   │
 │  Regenerates schemas,       │    └──────────────────────────────┘
 │  scripts, tools, config     │
-│  Tools: 9x generate_*,      │
+│  Tools: generate_*,         │
 │  write_resource, grade_     │
 │  cascade, mark_clean        │
 └─────────────────────────────┘
@@ -49,7 +49,6 @@ sales-assistant-skill-builder/
 ├── index.ts                              # Barrel export
 ├── types.ts                              # Shared type definitions
 ├── utils.ts                              # File tree & frontmatter helpers
-├── system-prompt.ts                      # Deprecated re-export
 │
 ├── sales-assistant-skill-builder-deep-agent.ts       # Main agent factory
 ├── sales-assistant-skill-builder-intent-classifier.ts # Intent classification
@@ -64,7 +63,7 @@ sales-assistant-skill-builder/
 │   ├── resource-tools.ts                 # write_resource (codegen)
 │   ├── versioning-tools.ts               # ask_user, status, commit, grade, mark-clean
 │   ├── path-guards.ts                    # Path allowlist enforcement
-│   └── code-gen-tools.ts                 # 9 generate_* wrapper tools
+│   └── code-gen-tools.ts                 # generate_* wrapper tools
 │
 ├── subagents/
 │   └── skill-code-generator.ts           # Unified codegen subagent
@@ -118,7 +117,7 @@ Virtual filesystem implementing `BackendProtocolV2` from the `deepagents` framew
 
 ### Skill Code Generator Subagent (`subagents/skill-code-generator.ts`)
 
-Unified codegen worker that replaces 9 legacy individual subagents. Uses QuickJS code interpreter middleware to orchestrate multi-skill regeneration deterministically via JavaScript. Timeout: 120s, max PTC calls: 512.
+Unified codegen worker that replaces legacy individual subagents. Uses QuickJS code interpreter middleware to orchestrate multi-skill regeneration deterministically via JavaScript. Timeout: 120s, max PTC calls: 512.
 
 ### Code Generation Services (`subagent-tools/`)
 
@@ -266,7 +265,7 @@ The deep agent factory (`buildSalesAssistantSkillBuilderDeepAgent`) accepts:
   mode,                   // 'APPROVAL_REQUIRED' | 'AUTO_COMMIT'
   languages,              // Supported language codes
   businessEntityId,       // Business entity identifier
-  codegenServices,        // 9 code generation agent services
+  codegenServices,        // Code generation agent services
   skillMetadata,          // SkillMetadataService instance
   stagingAreaId,          // Staging area identifier
   commitFn,               // Commit callback function
