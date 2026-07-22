@@ -56,6 +56,7 @@ export class FaqFactsSkill extends BaseSkillAbstract {
         return {
             name: SalesSkillTools.GET_FAQ_FACTS,
             tool: llm.tool({
+                name: SalesSkillTools.GET_FAQ_FACTS,
                 description: "Returns frequently asked questions and answers about the business.",
                 execute: async () => {
                     this.logger.debug('Invoking getFAQ tool');

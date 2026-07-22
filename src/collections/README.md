@@ -27,9 +27,7 @@ collections/
 ├── omnichannel.collections.ts            # Native inboxes, conversations, messages, voice, Chatwoot
 ├── byok.collections.ts                   # LLM provider credentials, model configs, overrides
 ├── analytics.collections.ts              # Cross-tenant analytics events, subscriptions, notifications
-├── observability.collections.ts          # Pipeline runs, LangChain observability runs
-├── langchain-runs.collection.ts          # LangChain run traces (flat, per-run storage)
-└── trace-sessions.collection.ts          # Business-level trace correlation
+└── observability.collections.ts          # LangChain run persistence (extends RunCreate) + pipeline phase tracking
 ```
 
 ## Dependency Graph
@@ -45,8 +43,7 @@ common.collections.ts  (leaf — no collection deps)
   │
 omnichannel.collections.ts  (leaf — no collection deps)
   │
-  ├── trace-sessions.collection.ts  (depends on omnichannel, byok)
-  ├── observability.collections.ts  (depends on omnichannel, byok)
+  └── observability.collections.ts  (depends on omnichannel)
   │
 byok.collections.ts  (leaf — no collection deps)
 
@@ -66,7 +63,6 @@ langchain-runs.collection.ts   (leaf — no collection deps)
 | `users-tenants.collections.ts` | `tenants`, `users`, `user-tenants` | — | Multi-tenant hierarchy: `TenantDoc`, `UserDoc`, `UserTenantDoc` |
 | `api-keys.collections.ts` | `api-keys` | — | `ApiKeyDoc` — SHA-256 hashed API keys with expiry |
 | `analytics.collections.ts` | `cross-tenant-analytical-events`, `cross-tenant-analytical-event-subscriptions`, `cross-tenant-analytical-event-notifications` | — | Event type docs + subscription + notification + template |
-| `langchain-runs.collection.ts` | `langchain-runs` | — | `LangChainRunDoc` — flat run traces with parent/child hierarchy |
 | `byok.collections.ts` | `llm-provider-credentials`, `llm-model-configs`, `llm-config-overrides` | — | BYOK provider credentials, model configs, override decision matrix |
 | `omnichannel.collections.ts` | `native-inboxes`, `native-inbox-conversations`, `native-inbox-contacts`, `native-inbox-facebook-messages`, `native-inbox-telegram-messages`, `voice-inboxes`, `voice-inbox-sessions`, `chatwoot-inbox-bridges`, `external-chatwoot-accounts`, `external-chatwoot-reviewed-conversations` | — | Inboxes, conversations, messages, voice, handover, Chatwoot bridge |
 
@@ -77,8 +73,7 @@ langchain-runs.collection.ts   (leaf — no collection deps)
 | `assistants.collections.ts` | `business-entity-conversation-states`, `business-entity-playground-test-dialogs` | common, omnichannel | Conversation state, quick config, management config, loaded skills |
 | `business-code-base.collections.ts` | `business-code-base-file-versions`, `business-code-base-generations`, `business-code-base-staging-areas`, `business-code-base-environment-events` | assistants | Git-like VCS: file versions, generations, staging areas, environment events |
 | `businesses.collections.ts` | `business-entities`, `business-entities-integrations`, `business-entities-receipts`, `business-entity-attachments`, `business-entity-social-media-data`, `curated-dialog-examples` | assistants, common, business-code-base | Core business entity + all sub-entities |
-| `observability.collections.ts` | `langchain-observability-runs`, `pipeline-runs` | omnichannel, byok | Enriched LangChain runs + pipeline phase tracking |
-| `trace-sessions.collection.ts` | `trace-sessions` | omnichannel, byok | Business-level trace correlation layer |
+| `observability.collections.ts` | `langchain-runs`, `pipeline-runs` | omnichannel | LangChain run persistence (extends `RunCreate` from langsmith) + pipeline phase tracking |
 
 ## Complete Collection Inventory
 

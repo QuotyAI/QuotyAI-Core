@@ -118,6 +118,10 @@ function createMongoDbIdSchema(fieldName?: string) {
 
 export const MongoDbIdParamSchema = createMongoDbIdSchema();
 
+/** Generic string-keyed map — Zod equivalent of langsmith's `KVMap` (`Record<string, any>`). */
+export const KVMapSchema = z.record(z.string(), z.unknown());
+export type KVMap = z.infer<typeof KVMapSchema>;
+
 // Export the factory function for creating schemas with field name context
 export { createMongoDbIdSchema };
 export const SuccessResponseSchema = z.object({

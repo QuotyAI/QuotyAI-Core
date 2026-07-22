@@ -6,7 +6,9 @@ import { SkillsDirectoryService } from './sales-skills/skills-directory.service.
 import { SalesAgentPromptBuilder } from './prompt-components/sales-agent-prompt.builder.js';
 import { ISkilledAgentRunContext, IAttachmentSkillContext } from './sales-skills/sales-skill-channel-contexts.interfaces.js';
 import { LLMAgentId } from '../../schemas/enums.schema.js';
-import { LangchainObservabilityService } from '../../services/observability/langchain-observability.service.js';
+import { createMongoDBLangChainTracer } from '../../services/observability/langchain-observability.service.js';
+import { ObservabilityStorage } from '../../storage/observability-storage.js';
+import { uuid7 } from 'langsmith';
 import { ObjectId } from 'mongodb';
 
 export interface CustomerAssistantResponse {
@@ -22,7 +24,7 @@ export class LangchainChatSkilledSalesAgentService {
   constructor(
     private readonly personalizedSalesAgentSkillsService: SkillsDirectoryService,
     private readonly salesAgentPromptBuilder: SalesAgentPromptBuilder,
-    private readonly langchainObservabilityService: LangchainObservabilityService,
+    private readonly observabilityStorage: ObservabilityStorage,
   ) {
     this.logger.info('SkilledSalesAgentService initialized');
   }
@@ -39,22 +41,11 @@ export class LangchainChatSkilledSalesAgentService {
     const { systemPrompt } = await this.salesAgentPromptBuilder.buildSystemPrompt(context, skillsInstructions);
     const humanPrompt = this.salesAgentPromptBuilder.buildHumanPrompt(context);
 
-    // Create decoupled trace session + tracer
-    const { session, tracer, traceId } = await this.langchainObservabilityService.createTraceSessionAndTracer({
+    const traceId = uuid7();
+    const tracer = createMongoDBLangChainTracer(traceId, this.observabilityStorage, {
       tenantId: context.tenantId,
       businessEntityId: context.businessEntity._id,
       agentType: 'chat-assistant',
-      agentId: undefined,
-      agentDescription: LLMAgentId.AI_LANGCHAIN_CHAT_SKILLED_SALES,
-      llmProvider: llmConfig.provider,
-      llmModel: llmConfig.model,
-      llmBaseUrl: llmConfig.baseUrl,
-      llmSelectionStrategy: llmConfig.selectionStrategy,
-      llmModelConfigCount: llmConfig.modelConfigs?.length,
-      llmModelConfigId: llmConfig._modelConfigId,
-      llmOverrideId: llmConfig._llmOverrideId,
-      assistantPipelineRunId: context.assistantPipelineRunId,
-      correlationConversationId: context.unifiedConversationId,
     });
 
     const middlewares = [];
@@ -88,9 +79,7 @@ export class LangchainChatSkilledSalesAgentService {
       });
 
       responseText = result.messages[result.messages.length - 1].text;
-      await this.langchainObservabilityService.updateTraceSession(traceId, { status: 'completed', endTime: Date.now() });
     } catch (err) {
-      await this.langchainObservabilityService.updateTraceSession(traceId, { status: 'failed', endTime: Date.now() });
       this.logger.error('LangchainChatSkilledSalesAgentService error {*}', { err })
       throw err;
     }
@@ -108,7 +97,7 @@ export class LangchainChatSkilledSalesAgentService {
           ? parts
           : ["I'm sorry, I encountered an issue processing your request."],
       attachmentsInstructionsIdsToSend: (context as IAttachmentSkillContext).attachmentsInstructionsIdsToSend || [],
-      llmRunId: session._id,
+      llmRunId: traceId as any,
     };
   }
 }

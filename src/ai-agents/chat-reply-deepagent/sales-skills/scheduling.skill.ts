@@ -102,6 +102,7 @@ export class SchedulingSkill extends BaseSkillAbstract {
         return {
             name: SalesSkillTools.CHECK_AVAILABILITY,
             tool: llm.tool({
+                name: SalesSkillTools.CHECK_AVAILABILITY,
                 description: 'Check availability for the requested service or appointment.',
                 execute: async (_input: unknown, { ctx }: llm.ToolOptions<Record<string, unknown>>): Promise<string> => {
                     const orderInput = (ctx as unknown as ISkilledAgentRunContext).extractedOrderInputForToolUse;

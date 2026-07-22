@@ -97,6 +97,7 @@ export class SimplifiedOrderInputToolsHandler {
         return {
             name: name,
             tool: llm.tool({
+                name: name,
                 description: description,
                 execute: async (_input: any, { ctx }: llm.ToolOptions<ISkilledAgentRunContext>): Promise<string> => {
                     try {

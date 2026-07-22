@@ -1,14 +1,14 @@
 import { injectable } from 'tsyringe';
-import { ObjectId, Filter } from 'mongodb';
+import { ObjectId } from 'mongodb';
 import { QuotyAIMongoDb } from '../config/database.config.js';
 import {
-  LangchainObservabilityRunDoc,
   SalesAssistantPipelineRunDoc,
+  LangChainRunDoc,
+  CreateLangChainRunInput,
 } from '../collections/observability.collections.js';
+import type { RunUpdate } from 'langsmith/schemas';
 import { UnifiedConversationId } from '../collections/omnichannel.collections.js';
-import { LLMAgentId, LLMProvider, UnifiedInboxChannelType } from '../schemas/enums.schema.js';
-import { LlmSelectionStrategy } from '../collections/byok.collections.js';
-import { Run } from '@langchain/core/tracers/base';
+import { UnifiedInboxChannelType } from '../schemas/enums.schema.js';
 
 export interface CreatePipelineRunInput {
   tenantId: ObjectId;
@@ -19,37 +19,6 @@ export interface CreatePipelineRunInput {
   status: 'running' | 'completed' | 'failed';
   totalDurationMs: number;
   phases: SalesAssistantPipelineRunDoc['phases'];
-}
-
-export interface CreateObservabilityRunInput {
-  tenantId: ObjectId;
-  businessEntityId: ObjectId;
-  llmAgentId: LLMAgentId;
-  llmAgentDescription?: string;
-  llmProvider?: LLMProvider;
-  llmModel?: string;
-  llmBaseUrl?: string;
-  llmSelectionStrategy?: LlmSelectionStrategy;
-  llmModelConfigCount?: number;
-  llmModelConfigId?: ObjectId;
-  llmOverrideId?: ObjectId;
-  correlationConversationId?: UnifiedConversationId;
-  assistantPipelineRunId?: ObjectId;
-  assistantBuildId?: ObjectId;
-  langchainRunId: string;
-  traceId?: string;
-  langchainRawRun: Run;
-}
-
-export interface FindObservabilityRunsFilter {
-  tenantId?: ObjectId;
-  businessEntityId?: ObjectId;
-  llmAgentId?: LLMAgentId;
-  correlationConversationId?: UnifiedConversationId;
-  assistantPipelineRunId?: ObjectId;
-  assistantBuildId?: ObjectId;
-  limit?: number;
-  offset?: number;
 }
 
 @injectable()
@@ -102,53 +71,6 @@ export class ObservabilityStorage {
     );
     return result.modifiedCount > 0;
   }
-
-  // ── LangChain Observability ────────────────────────────
-
-  async createObservabilityRun(input: CreateObservabilityRunInput): Promise<LangchainObservabilityRunDoc> {
-    const doc: LangchainObservabilityRunDoc = {
-      _id: new ObjectId(),
-      tenantId: input.tenantId,
-      businessEntityId: input.businessEntityId,
-      llmAgentId: input.llmAgentId,
-      llmAgentDescription: input.llmAgentDescription,
-      llmProvider: input.llmProvider,
-      llmModel: input.llmModel,
-      llmBaseUrl: input.llmBaseUrl,
-      llmSelectionStrategy: input.llmSelectionStrategy,
-      llmModelConfigCount: input.llmModelConfigCount,
-      llmModelConfigId: input.llmModelConfigId,
-      llmOverrideId: input.llmOverrideId,
-      correlationConversationId: input.correlationConversationId,
-      assistantPipelineRunId: input.assistantPipelineRunId,
-      assistantBuildId: input.assistantBuildId,
-      langchainRunId: input.langchainRunId,
-      traceId: input.traceId,
-      langchainRawRun: input.langchainRawRun,
-      createdAt: new Date(),
-    };
-    await this.db.langchainObservabilityRunsCollection.insertOne(doc);
-    return doc;
-  }
-
-  async findObservabilityRunsByFilter(filter: FindObservabilityRunsFilter): Promise<LangchainObservabilityRunDoc[]> {
-    const query: Filter<LangchainObservabilityRunDoc> = {};
-    if (filter.tenantId) query.tenantId = filter.tenantId;
-    if (filter.businessEntityId) query.businessEntityId = filter.businessEntityId;
-    if (filter.llmAgentId) query.llmAgentId = filter.llmAgentId;
-    if (filter.correlationConversationId) query.correlationConversationId = filter.correlationConversationId;
-    if (filter.assistantPipelineRunId) query.assistantPipelineRunId = filter.assistantPipelineRunId;
-    if (filter.assistantBuildId) query.assistantBuildId = filter.assistantBuildId;
-
-    return this.db.langchainObservabilityRunsCollection
-      .find(query)
-      .sort({ createdAt: -1 })
-      .skip(filter.offset ?? 0)
-      .limit(filter.limit ?? 50)
-      .toArray();
-  }
-
-  // ── Pipeline Run extensions ────────────────────────────
 
   async completePipelineRun(runId: ObjectId, totalDurationMs: number): Promise<void> {
     await this.db.pipelineRunsCollection.updateOne(
@@ -235,30 +157,6 @@ export class ObservabilityStorage {
     return stats || null;
   }
 
-  // ── Observability Run extensions ───────────────────────
-
-  async insertObservabilityRunDoc(doc: LangchainObservabilityRunDoc): Promise<void> {
-    await this.db.langchainObservabilityRunsCollection.insertOne(doc);
-  }
-
-  async softDeleteObservabilityRun(tenantId: ObjectId, traceId: ObjectId): Promise<boolean> {
-    const result = await this.db.langchainObservabilityRunsCollection.updateOne(
-      { tenantId, _id: traceId },
-      { $set: { deletedAt: new Date() } },
-    );
-    return result.matchedCount > 0;
-  }
-
-  async softDeleteObservabilityRunsByConversation(tenantId: ObjectId, conversationId: string): Promise<number> {
-    const result = await this.db.langchainObservabilityRunsCollection.updateMany(
-      { tenantId, 'correlationConversationId.value': conversationId },
-      { $set: { deletedAt: new Date() } },
-    );
-    return result.modifiedCount;
-  }
-
-  // ── Soft delete extensions ─────────────────────────────
-
   async softDeletePipelineRun(tenantId: ObjectId, runId: ObjectId): Promise<boolean> {
     const result = await this.db.pipelineRunsCollection.updateOne(
       { _id: runId, tenantId },
@@ -319,106 +217,102 @@ export class ObservabilityStorage {
       .toArray();
   }
 
-  async findObservabilityRunsByConversation(
-    tenantId: ObjectId,
-    conversationId: string,
-    options?: { limit?: number; before?: Date },
-  ): Promise<LangchainObservabilityRunDoc[]> {
-    const filter: Record<string, unknown> = {
-      tenantId,
-      deletedAt: { $exists: false },
-      'correlationConversationId.value': conversationId,
+  // ── LangChain Runs (official persistence format) ──────
+
+  /**
+   * Insert a LangChain run document.
+   * Called by `MongoDBLangSmithClient.createRun()` with the official
+   * `RunCreate` DTO plus business context.
+   */
+  async insertLangChainRun(input: CreateLangChainRunInput): Promise<LangChainRunDoc> {
+    const doc: LangChainRunDoc = {
+      _id: new ObjectId(),
+      ...input,
+      createdAt: new Date(),
     };
-    if (options?.before) {
-      (filter.createdAt as Record<string, unknown>) ??= {};
-      (filter.createdAt as Record<string, unknown>).$lt = options.before;
-    }
-    let cursor = this.db.langchainObservabilityRunsCollection.find(filter).sort({ createdAt: -1 });
-    if (options?.limit) {
-      cursor = cursor.limit(options.limit);
-    }
-    return cursor.toArray();
+    await this.db.langChainRunsCollection.insertOne(doc);
+    return doc;
   }
 
-  async findObservabilityRunsByBusinessEntity(
+  /**
+   * Update a LangChain run document.
+   * Called by `MongoDBLangSmithClient.updateRun()` with the official
+   * `RunUpdate` DTO (outputs, error, end_time, extra, etc.).
+   */
+  async updateLangChainRun(runId: string, run: RunUpdate): Promise<void> {
+    const { id, ...updates } = run;
+    await this.db.langChainRunsCollection.updateOne(
+      { id: runId },
+      { $set: updates },
+    );
+  }
+
+  async findRunsByTraceId(traceId: string): Promise<LangChainRunDoc[]> {
+    return this.db.langChainRunsCollection
+      .find({ trace_id: traceId })
+      .sort({ dotted_order: 1 })
+      .toArray();
+  }
+
+  async findRunsByTraceIdAndType(traceId: string, runType: string): Promise<LangChainRunDoc[]> {
+    return this.db.langChainRunsCollection
+      .find({ trace_id: traceId, run_type: runType })
+      .sort({ dotted_order: 1 })
+      .toArray();
+  }
+
+  async findRunByRunId(runId: string): Promise<LangChainRunDoc | null> {
+    return this.db.langChainRunsCollection.findOne({ id: runId });
+  }
+
+  async findChildRuns(parentRunId: string): Promise<LangChainRunDoc[]> {
+    return this.db.langChainRunsCollection
+      .find({ parent_run_id: parentRunId })
+      .sort({ dotted_order: 1 })
+      .toArray();
+  }
+
+  async findRunsByMessageId(messageId: string): Promise<LangChainRunDoc[]> {
+    return this.db.langChainRunsCollection
+      .find({ 'extra.metadata.message_id': messageId })
+      .sort({ createdAt: -1 })
+      .toArray();
+  }
+
+  // ── Root Run Queries ─────────────────────────────────
+
+  /**
+   * Find root runs (no parent_run_id) by tenant and business entity.
+   * The root run IS the trace session — its businessContext carries tenant/agent metadata.
+   */
+  async findRootRunsByBusinessEntity(
     tenantId: ObjectId,
     businessEntityId: ObjectId,
     options?: { limit?: number; before?: Date },
-  ): Promise<LangchainObservabilityRunDoc[]> {
-    const filter: Record<string, unknown> = {
-      tenantId,
-      businessEntityId,
-      deletedAt: { $exists: false },
+  ): Promise<LangChainRunDoc[]> {
+    const query: Record<string, unknown> = {
+      'businessContext.tenantId': tenantId,
+      'businessContext.businessEntityId': businessEntityId,
+      parent_run_id: { $exists: false },
     };
     if (options?.before) {
-      (filter.createdAt as Record<string, unknown>) ??= {};
-      (filter.createdAt as Record<string, unknown>).$lt = options.before;
+      query.createdAt = { $lt: options.before };
     }
-    let cursor = this.db.langchainObservabilityRunsCollection.find(filter).sort({ createdAt: -1 });
-    if (options?.limit) {
-      cursor = cursor.limit(options.limit);
-    }
-    return cursor.toArray();
+    return this.db.langChainRunsCollection
+      .find(query)
+      .sort({ createdAt: -1 })
+      .limit(options?.limit ?? 50)
+      .toArray();
   }
 
-  async findObservabilityRunsByBusinessEntityId(
-    tenantId: ObjectId,
-    businessEntityId: ObjectId,
-    options?: { limit?: number; before?: Date },
-  ): Promise<LangchainObservabilityRunDoc[]> {
-    const filter: Record<string, unknown> = {
-      tenantId,
-      businessEntityId,
-      deletedAt: { $exists: false },
-    };
-    if (options?.before) {
-      (filter.createdAt as Record<string, unknown>) ??= {};
-      (filter.createdAt as Record<string, unknown>).$lt = options.before;
-    }
-    let cursor = this.db.langchainObservabilityRunsCollection.find(filter).sort({ createdAt: -1 });
-    if (options?.limit) {
-      cursor = cursor.limit(options.limit);
-    }
-    return cursor.toArray();
-  }
-
-  async findObservabilityRunById(tenantId: ObjectId, traceId: ObjectId): Promise<LangchainObservabilityRunDoc | null> {
-    return this.db.langchainObservabilityRunsCollection.findOne({
-      tenantId,
-      _id: traceId,
-      deletedAt: { $exists: false },
+  /**
+   * Find the root run for a given trace ID.
+   */
+  async findRootRunByTraceId(traceId: string): Promise<LangChainRunDoc | null> {
+    return this.db.langChainRunsCollection.findOne({
+      trace_id: traceId,
+      parent_run_id: { $exists: false },
     });
   }
 
-  async findObservabilityRunsByMessageId(tenantId: ObjectId, messageId: string): Promise<LangchainObservabilityRunDoc[]> {
-    return this.db.langchainObservabilityRunsCollection.find({
-      tenantId,
-      deletedAt: { $exists: false },
-      'langchainRawRun.extra.metadata.message_id': messageId,
-    }).sort({ createdAt: -1 }).toArray();
-  }
-
-  async findObservabilityRunsByPipelineRunId(tenantId: ObjectId, runId: ObjectId): Promise<LangchainObservabilityRunDoc[]> {
-    return this.db.langchainObservabilityRunsCollection.find({
-      tenantId,
-      deletedAt: { $exists: false },
-      assistantPipelineRunId: runId,
-    }).sort({ createdAt: -1 }).toArray();
-  }
-
-  async findObservabilityRunsByTraceId(tenantId: ObjectId, traceId: string): Promise<LangchainObservabilityRunDoc[]> {
-    return this.db.langchainObservabilityRunsCollection.find({
-      tenantId,
-      traceId,
-      deletedAt: { $exists: false },
-    }).sort({ createdAt: -1 }).toArray();
-  }
-
-  async findObservabilityRunByLangchainRunId(tenantId: ObjectId, langchainRunId: string): Promise<LangchainObservabilityRunDoc | null> {
-    return this.db.langchainObservabilityRunsCollection.findOne({
-      tenantId,
-      langchainRunId,
-      deletedAt: { $exists: false },
-    });
-  }
 }

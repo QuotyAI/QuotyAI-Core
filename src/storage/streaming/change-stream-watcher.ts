@@ -2,7 +2,7 @@ import { inject, injectable } from 'tsyringe';
 import { ChangeStream, ChangeStreamDocument, Collection, ObjectId } from 'mongodb';
 import { getLogger } from '@logtape/logtape';
 import { QuotyAIMongoDb } from '../../config/database.config.js';
-import { eventBus } from '../../services/event-bus.js';
+import { eventBus } from '../../services/realtime-event-bus-for-frontend.js';
 
 @injectable()
 export class ChangeStreamWatcher {

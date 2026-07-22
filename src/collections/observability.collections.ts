@@ -1,32 +1,49 @@
 import { ObjectId } from 'mongodb';
 import { UnifiedConversationId } from './omnichannel.collections';
 import type { PhaseStatus } from '../schemas/assistants/sales-assistant-pipeline-run.schema';
-import { LLMAgentId, LLMProvider, UnifiedInboxChannelType } from '../schemas/enums.schema';
-import { LlmSelectionStrategy } from './byok.collections';
-import { Run } from '@langchain/core/tracers/base';
+import { UnifiedInboxChannelType } from '../schemas/enums.schema';
+import type { RunCreate } from 'langsmith/schemas';
 
-export interface LangchainObservabilityRunDoc {
+// ── LangChain Run (official persistence format) ─────────
+
+/**
+ * MongoDB document for a single LangChain run.
+ *
+ * Extends `RunCreate` from `langsmith/schemas` — the official LangChain
+ * persistence DTO. Stores the exact format `LangChainTracer` sends to
+ * `LangSmithTracingClientInterface.createRun()`.
+ *
+ * The **root run** (where `parent_run_id` is absent) serves as the
+ * trace session. Its `businessContext` carries tenant/entity/agent metadata.
+ * Child runs inherit `tenantId` and `businessEntityId` for query convenience.
+ *
+ * LLM config (provider, model) is NOT stored — derived from the run's
+ * `extra.metadata` at query time via `LangChainTracer`.
+ *
+ * @see langsmith/schemas.d.ts for `RunCreate` / `BaseRun` definitions
+ * @see `MongoDBLangSmithClient` in langchain-observability.service.ts
+ */
+export interface LangChainRunDoc extends RunCreate {
     _id: ObjectId;
-    tenantId: ObjectId;
-    businessEntityId: ObjectId;
-    llmAgentId: LLMAgentId;
-    llmAgentDescription?: string;
-    llmProvider?: LLMProvider;
-    llmModel?: string;
-    llmBaseUrl?: string;
-    llmSelectionStrategy?: LlmSelectionStrategy;
-    llmModelConfigCount?: number;
-    llmModelConfigId?: ObjectId;
-    llmOverrideId?: ObjectId;
-    correlationConversationId?: UnifiedConversationId;
-    assistantPipelineRunId?: ObjectId;
-    assistantBuildId?: ObjectId;
-    langchainRunId: string;
-    traceId?: string;
-    langchainRawRun: Run;
+    /**
+     * Business context snapshot for query convenience.
+     *
+     * On root runs: full context (tenant, agent type/description).
+     * On child runs: minimal context (tenantId, businessEntityId).
+     */
+    businessContext?: {
+        tenantId: ObjectId;
+        businessEntityId: ObjectId;
+        agentType?: string;
+        agentDescription?: string;
+    };
     createdAt: Date;
-    deletedAt?: Date;
 }
+
+/** Input for creating a LangChain run document. Same as `LangChainRunDoc` without auto-generated fields. */
+export type CreateLangChainRunInput = Omit<LangChainRunDoc, '_id' | 'createdAt'>;
+
+// ── Pipeline Run ────────────────────────────────────────
 
 export interface SalesAssistantPipelineRunDoc {
     _id: ObjectId;
@@ -124,7 +141,3 @@ export interface SalesAssistantPipelineRunDoc {
     completedAt?: Date;
     deletedAt?: Date;
 }
-
-export type LangchainObservabilityContext = Omit<LangchainObservabilityRunDoc, 'langchainRawRun' | 'createdAt'>;
-export type LangchainObservabilityContextWithoutLangchainRunId = Omit<LangchainObservabilityContext, 'langchainRunId'>;
-

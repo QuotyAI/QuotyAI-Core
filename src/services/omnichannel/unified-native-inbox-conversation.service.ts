@@ -4,7 +4,7 @@ import { ObjectId } from 'mongodb';
 import { ConversationStorage } from '../../storage/omnichannel/conversation-storage.js';
 import { ConversationAiAssignment, MessageSender, MessageContentSchema, NativeInboxMessageMetadataSchema } from '../../schemas/omnichannel/native-inbox-common.schema.js';
 import { MessageDirection, NativeInboxChannelType, AssistantRole, InternalMessageType, MessageStatusEnum } from '../../schemas/enums.schema.js';
-import { eventBus } from '../event-bus.js';
+import { eventBus } from '../realtime-event-bus-for-frontend.js';
 import { NativeInboxFacebookMessageDoc } from '../../collections/omnichannel.collections.js';
 import { NativeInboxTelegramMessageDoc } from '../../collections/omnichannel.collections.js';
 import { HandoverDataDoc } from '../../collections/omnichannel.collections.js';

@@ -4,7 +4,7 @@ import { UnifiedChatbotService } from './unified-sales-assistant-chatbot.service
 import { LlmConfigService } from '../llm-config.service.js';
 import { BusinessStorage } from '../../storage/businesses/business-storage.js';
 import { AiSalesAssistantDemoConversationAgentService } from '../../ai-agents/playground/ai-sales-assistant-demo-conversation.agent.js';
-import { eventBus } from '../event-bus.js';
+import { eventBus } from '../realtime-event-bus-for-frontend.js';
 import { LLMProcessType, MessageDirection, MessageStatusEnum, StatelessApiChannelType, UnifiedInboxChannelType, BusinessCodeBaseEnvironmentName } from '../../schemas/enums.schema.js';
 import { LLMAgentId } from '../../schemas/enums.schema.js';
 import { StatelessApiChannelInput } from './inbox-adapters/channel-inputs.js';

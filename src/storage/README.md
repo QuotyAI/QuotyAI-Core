@@ -43,11 +43,9 @@ storage/
 ├── api-key-storage.ts                # Tenant-scoped API keys (SHA-256 hashed)
 ├── dialogs-storage.ts                # Curated dialog examples + playground dialogs
 ├── dlq-storage.ts                    # Dead Letter Queue for failed events
-├── langchain-runs.storage.ts         # LangChain run traces
 ├── llm-config-storage.ts             # BYOK provider credentials + model configs + overrides
-├── observability-storage.ts          # Pipeline runs + LangChain observability runs
+├── observability-storage.ts          # Pipeline runs + LangChain run traces
 ├── tenant-storage.ts                 # Tenants, users, user-tenant assignments
-├── trace-sessions.storage.ts         # Trace sessions (business-level correlation)
 ├── voice-storage.ts                  # Voice inboxes + call sessions
 │
 ├── assistants/
@@ -108,9 +106,7 @@ storage/
 
 | Class | File | Collections | Purpose |
 |-------|------|------------|---------|
-| `ObservabilityStorage` | `observability-storage.ts` | `pipeline-runs`, `langchain-observability-runs` | Pipeline run phases + LLM agent run metadata |
-| `LangChainRunsStorage` | `langchain-runs.storage.ts` | `langchain-runs` | LangChain run traces with parent/child hierarchy |
-| `TraceSessionsStorage` | `trace-sessions.storage.ts` | `trace-sessions` | Business-level trace correlation |
+| `ObservabilityStorage` | `observability-storage.ts` | `pipeline-runs`, `langchain-runs` | Pipeline run phases + LangChain run traces |
 | `AssistantStorage` | `assistants/assistant-storage.ts` | `business-entity-conversation-states` | Per-conversation AI state (memory) |
 | `DialogsStorage` | `dialogs-storage.ts` | `curated-dialog-examples`, `playground-test-dialogs` | RAG training data + playground test dialogs |
 
@@ -190,7 +186,7 @@ For the current list of all MongoDB collections and their storage classes, inspe
 
 ### Soft-Delete
 
-Most collections use `deletedAt` for soft-delete. Filter with `{ deletedAt: { $exists: false } }`, delete with `{ $set: { deletedAt: new Date() } }`. Exceptions: `DlqStorage` and `LangChainRunsStorage` use hard delete.
+Most collections use `deletedAt` for soft-delete. Filter with `{ deletedAt: { $exists: false } }`, delete with `{ $set: { deletedAt: new Date() } }`. Exceptions: `DlqStorage` and `langchain-runs` use hard delete.
 
 ### CAS (Compare-and-Swap) Locking
 

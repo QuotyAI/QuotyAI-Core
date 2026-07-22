@@ -86,6 +86,7 @@ export class QuotationSkill extends BaseSkillAbstract {
         return {
             name: SalesSkillTools.CALCULATE_TOTAL,
             tool: llm.tool({
+                name: SalesSkillTools.CALCULATE_TOTAL,
                 description: 'Calculate the total price for the customer order based on the provided parameters.',
                 execute: async (_input: unknown, { ctx }: llm.ToolOptions<Record<string, unknown>>): Promise<string> => {
                     const runCtx = ctx as unknown as ISkilledAgentRunContext;

@@ -6,7 +6,5 @@ export * from './omnichannel.collections.js';
 export * from './analytics.collections.js';
 export * from './byok.collections.js';
 export * from './observability.collections.js';
-export * from './langchain-runs.collection.js';
-export * from './trace-sessions.collection.js';
 export * from './api-keys.collections.js';
 export * from './common.collections.js';

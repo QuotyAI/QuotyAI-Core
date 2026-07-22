@@ -15,7 +15,6 @@ import { Command, type StreamMode } from '@langchain/langgraph';
 import { MongoDBSaver, MongoDBStore } from '@langchain/langgraph-checkpoint-mongodb';
 import { ObjectId, UUID, type Collection } from 'mongodb';
 import { getLogger } from '@logtape/logtape';
-import { v4 as uuidv4 } from 'uuid';
 import { convertToProtocolEvent, inferChannel, isPrefixMatch } from '@langchain/langgraph/stream';
 import type { Command as LangchainCommand, Event, CommandResponse, ErrorResponse, RunStartParams } from '@langchain/protocol';
 import { QuotyAIMongoDb } from '../../config/database.config.js';
@@ -29,10 +28,12 @@ import type { BusinessEntityDoc } from '../../collections/businesses.collections
 import { BusinessCodeBaseStorageService } from '../../storage/codebase/business-code-base-ide.service.js';
 import { LlmConfigService } from '../llm-config.service.js';
 import { BusinessStorage } from '../../storage/businesses/business-storage.js';
-import { LangchainObservabilityService } from '../observability/langchain-observability.service.js';
+import { createMongoDBLangChainTracer } from '../observability/langchain-observability.service.js';
+import { ObservabilityStorage } from '../../storage/observability-storage.js';
+import { uuid7 } from 'langsmith';
 import { formatClassifiedError } from './error-classifier.js';
 import type { InterruptPayload, GetThreadStateResult } from '../../schemas/assistants/langchain-agent-protocol.schema.js';
-import { DeepAgentLLMLogHandler } from './llm-log-callback.handler.js';
+import { DeepAgentLLMLogHandler } from '../observability/langchain-observability.service.js';
 import type { CodeGenerationServices } from '../../ai-agents/sales-assistant-skill-builder/sales-assistant-skill-builder-deep-agent.js';
 import { SkillMetadataService } from '../../storage/codebase/skill-metadata.service.js';
 import { AiOfferingsJsonSchemaGenerationAgentService } from '../../ai-agents/sales-assistant-skill-builder/subagent-tools/offerings/ai-offerings-json-schema-generation.agent.js';
@@ -216,7 +217,7 @@ export class SalesAssistantSkillBuilderLangChainProtocolService {
     private readonly codeBaseStorage: BusinessCodeBaseStorageService,
     private readonly llmConfigService: LlmConfigService,
     private readonly businessStorage: BusinessStorage,
-    private readonly langchainObservabilityService: LangchainObservabilityService,
+    private readonly observabilityStorage: ObservabilityStorage,
     private readonly intentClassifier: SalesAssistantSkillBuilderIntentClassifier,
     private readonly offeringsSchemaService: AiOfferingsJsonSchemaGenerationAgentService,
     private readonly orderSchemaService: AiOrderJsonSchemaGenerationAgentService,
@@ -405,7 +406,7 @@ export class SalesAssistantSkillBuilderLangChainProtocolService {
     record.abortController = undefined;
     record.pausedAt = { timestamp: Date.now() };
     await this.fanOut(record, {
-      type: 'event', event_id: uuidv4(), seq: ++record.seq,
+      type: 'event', event_id: uuid7(), seq: ++record.seq,
       method: 'lifecycle',
       params: { namespace: [], timestamp: Date.now(), data: { event: 'interrupted' as const, error: 'Thread paused by user' } },
     });
@@ -464,36 +465,19 @@ export class SalesAssistantSkillBuilderLangChainProtocolService {
     };
   }
 
-  /**
-   * Create a trace session (business correlation) and a decoupled tracer.
-   * Returns the trace session and tracer for use in agent invocation.
-   */
   private async createTraceSessionAndTracer(
     config: SalesAssistantSkillBuilderDeepAgentThreadConfig,
     intentMode: string,
     threadId?: string,
     additionalContext?: Record<string, unknown>,
   ) {
-    const traceId = this.langchainObservabilityService.generateRunId();
-    const session = await this.langchainObservabilityService.createTraceSession({
+    const traceId = uuid7();
+    const tracer = createMongoDBLangChainTracer(traceId, this.observabilityStorage, {
       tenantId: config.tenantId,
       businessEntityId: config.businessEntityId,
       agentType: 'skills-builder',
-      rootRunId: traceId,
-      traceId,
-      llmProvider: config.llmConfig.provider,
-      llmModel: config.llmConfig.model,
-      llmBaseUrl: config.llmConfig.baseUrl,
-      llmSelectionStrategy: config.llmConfig.selectionStrategy,
-      llmModelConfigCount: config.llmConfig.modelConfigs?.length,
-      llmModelConfigId: config.llmConfig._modelConfigId,
-      llmOverrideId: config.llmConfig._llmOverrideId,
-      threadId,
-      assistantBuildId: additionalContext?.assistantBuildId as ObjectId | undefined,
-      assistantPipelineRunId: additionalContext?.assistantPipelineRunId as ObjectId | undefined,
     });
-    const tracer = this.langchainObservabilityService.createDecoupledTracer(traceId);
-    return { session, tracer, traceId };
+    return { tracer, traceId };
   }
 
   private async buildAgent(
@@ -597,7 +581,6 @@ export class SalesAssistantSkillBuilderLangChainProtocolService {
   private buildRunCallbacks(
     record: ThreadRecord | undefined,
     tracer: any,
-    session: { _id: { toString(): string } },
     traceId: string,
   ): any[] {
     const callbacks: any[] = [tracer];
@@ -632,9 +615,9 @@ export class SalesAssistantSkillBuilderLangChainProtocolService {
     const { config, message, threadId, signal, messageId, record, intentMode, agentMode, environmentName } = opts;
     const agent = await this.buildAgent(config, agentMode, { environmentName });
 
-    const { session, tracer, traceId } = await this.createTraceSessionAndTracer(config, intentMode, threadId);
-    const callbacks = this.buildRunCallbacks(record, tracer, session, traceId);
-    const agentConfig = this.buildAgentConfig(threadId, session._id.toString(), {
+    const { tracer, traceId } = await this.createTraceSessionAndTracer(config, intentMode, threadId);
+    const callbacks = this.buildRunCallbacks(record, tracer, traceId);
+    const agentConfig = this.buildAgentConfig(threadId, traceId, {
       intentMode,
       tenantId: config.tenantId.toString(),
       businessEntityId: config.businessEntityId.toString(),
@@ -649,10 +632,7 @@ export class SalesAssistantSkillBuilderLangChainProtocolService {
       for await (const [namespace, mode, payload] of agentStream) {
         yield { namespace: namespace as string[], mode: mode as StreamMode, payload: payload as unknown };
       }
-
-      await this.langchainObservabilityService.updateTraceSession(traceId, { status: 'completed', endTime: Date.now() });
     } catch (err) {
-      await this.langchainObservabilityService.updateTraceSession(traceId, { status: 'failed', endTime: Date.now() });
       throw err;
     }
   }
@@ -671,7 +651,7 @@ export class SalesAssistantSkillBuilderLangChainProtocolService {
     const timeoutSignal = AbortSignal.timeout(AGENT_INVOCATION_TIMEOUT_MS);
     const combinedSignal = signal ? AbortSignal.any([timeoutSignal, signal]) : timeoutSignal;
 
-    const { session, tracer, traceId } = await this.createTraceSessionAndTracer(config, 'resume', threadId);
+    const { tracer, traceId } = await this.createTraceSessionAndTracer(config, 'resume', threadId);
     const callbacks: any[] = [tracer];
     if (record) {
       record.traceId = traceId;
@@ -683,7 +663,7 @@ export class SalesAssistantSkillBuilderLangChainProtocolService {
       }));
     }
 
-    const agentConfig = this.buildAgentConfig(threadId, session._id.toString(), {
+    const agentConfig = this.buildAgentConfig(threadId, traceId, {
       intentMode: 'resume',
       tenantId: config.tenantId.toString(), businessEntityId: config.businessEntityId.toString(),
     }, combinedSignal, callbacks, traceId);
@@ -767,7 +747,7 @@ export class SalesAssistantSkillBuilderLangChainProtocolService {
       const record = this.ensureThread(threadId);
       const abortController = new AbortController();
       record.abortController = abortController;
-      record.currentRunId = uuidv4();
+      record.currentRunId = uuid7();
       this.startSimulation(threadId, record, ctx.simulationSteps, abortController.signal)
         .catch((err) => logger.error('[handleRunStart] Simulation failed: {error}', { error: err instanceof Error ? err.message : String(err) }));
       return { type: 'success', id: command.id, result: { run_id: record.currentRunId }, meta: { thread_id: threadId, applied_through_seq: record.seq } };
@@ -787,9 +767,9 @@ export class SalesAssistantSkillBuilderLangChainProtocolService {
     const record = this.ensureThread(threadId);
     const abortController = new AbortController();
     record.abortController = abortController;
-    record.currentRunId = uuidv4();
+    record.currentRunId = uuid7();
 
-    await this.fanOut(record, { type: 'event', event_id: uuidv4(), seq: ++record.seq, method: 'lifecycle', params: { namespace: [], timestamp: Date.now(), data: { event: 'running' as const } } });
+    await this.fanOut(record, { type: 'event', event_id: uuid7(), seq: ++record.seq, method: 'lifecycle', params: { namespace: [], timestamp: Date.now(), data: { event: 'running' as const } } });
 
     // Await setup (streamInvoke) — catches buildAgent / agent.stream errors as HTTP errors.
     // Fire-and-forget execution (pumpStream) — runtime errors go via WebSocket lifecycle:failed.
@@ -828,10 +808,10 @@ export class SalesAssistantSkillBuilderLangChainProtocolService {
       record.simulationInterruptId = undefined;
       const abortController = new AbortController();
       record.abortController = abortController;
-      record.currentRunId = uuidv4();
+      record.currentRunId = uuid7();
       logger.info('[handleInputRespond] Resuming simulation for thread {threadId} with {count} remaining steps', { threadId, count: remaining.length });
       await this.fanOut(record, {
-        type: 'event', event_id: uuidv4(), seq: ++record.seq,
+        type: 'event', event_id: uuid7(), seq: ++record.seq,
         method: 'lifecycle',
         params: { namespace: [], timestamp: Date.now(), data: { event: 'running' as const } },
       });
@@ -845,7 +825,7 @@ export class SalesAssistantSkillBuilderLangChainProtocolService {
     const config = await this.resolveThreadConfig(ctx);
     const abortController = new AbortController();
     record.abortController = abortController;
-    record.currentRunId = uuidv4();
+    record.currentRunId = uuid7();
 
     this.startAgentResumeStream(threadId, record, config, decisions, abortController.signal)
       .catch((err) => logger.error('[handleInputRespond] startAgentResumeStream failed: {error}', { error: err instanceof Error ? err.message : String(err) }));
@@ -877,7 +857,7 @@ export class SalesAssistantSkillBuilderLangChainProtocolService {
     const errorMsg = formatClassifiedError(err);
     logger.error('[AgentStream] Failed for thread {threadId}: {error}', { threadId: record.threadId, error: errorMsg });
     await this.fanOut(record, {
-      type: 'event', event_id: uuidv4(), seq: ++record.seq,
+      type: 'event', event_id: uuid7(), seq: ++record.seq,
       method: 'lifecycle',
       params: { namespace: [], timestamp: Date.now(), data: { event: 'failed' as const, error: errorMsg } },
     });
@@ -918,7 +898,7 @@ export class SalesAssistantSkillBuilderLangChainProtocolService {
             subgraphNamespaces.add(nsKey);
             await this.fanOut(record, {
               type: 'event',
-              event_id: uuidv4(),
+              event_id: uuid7(),
               seq: ++record.seq,
               method: 'lifecycle',
               params: {
@@ -932,7 +912,7 @@ export class SalesAssistantSkillBuilderLangChainProtocolService {
             });
             await this.fanOut(record, {
               type: 'event',
-              event_id: uuidv4(),
+              event_id: uuid7(),
               seq: ++record.seq,
               method: 'custom',
               params: {
@@ -965,7 +945,7 @@ export class SalesAssistantSkillBuilderLangChainProtocolService {
               if (message) {
                 await this.fanOut(record, {
                   type: 'event',
-                  event_id: uuidv4(),
+                  event_id: uuid7(),
                   seq: ++record.seq,
                   method: 'custom',
                   params: {
@@ -1039,7 +1019,7 @@ export class SalesAssistantSkillBuilderLangChainProtocolService {
           }
 
           (event as any).seq = ++record.seq;
-          if (!(event as any).event_id) (event as any).event_id = uuidv4();
+          if (!(event as any).event_id) (event as any).event_id = uuid7();
           (event as any).params.timestamp = Date.now();
           await this.fanOut(record, event as Event);
         }
@@ -1067,7 +1047,7 @@ export class SalesAssistantSkillBuilderLangChainProtocolService {
           error: subagentFailureError,
         });
         await this.fanOut(record, {
-          type: 'event', event_id: uuidv4(), seq: ++record.seq,
+          type: 'event', event_id: uuid7(), seq: ++record.seq,
           method: 'lifecycle',
           params: { namespace: [], timestamp: Date.now(), data: { event: 'failed' as const, error: subagentFailureError } },
         });
@@ -1076,25 +1056,25 @@ export class SalesAssistantSkillBuilderLangChainProtocolService {
           threadId: record.threadId,
           hadError: !!subagentFailureError,
         });
-        await this.fanOut(record, { type: 'event', event_id: uuidv4(), seq: ++record.seq, method: 'lifecycle', params: { namespace: [], timestamp: Date.now(), data: { event: 'completed' as const } } });
+        await this.fanOut(record, { type: 'event', event_id: uuid7(), seq: ++record.seq, method: 'lifecycle', params: { namespace: [], timestamp: Date.now(), data: { event: 'completed' as const } } });
       } else {
         for (const nsKey of subgraphNamespaces) {
           const err = subgraphErrors.get(nsKey);
           if (err) {
             await this.fanOut(record, {
-              type: 'event', event_id: uuidv4(), seq: ++record.seq,
+              type: 'event', event_id: uuid7(), seq: ++record.seq,
               method: 'lifecycle',
               params: { namespace: JSON.parse(nsKey), timestamp: Date.now(), data: { event: 'failed' as const, error: err.error } },
             });
           } else {
             await this.fanOut(record, {
-              type: 'event', event_id: uuidv4(), seq: ++record.seq,
+              type: 'event', event_id: uuid7(), seq: ++record.seq,
               method: 'lifecycle',
               params: { namespace: JSON.parse(nsKey), timestamp: Date.now(), data: { event: 'completed' as const } },
             });
           }
         }
-        await this.fanOut(record, { type: 'event', event_id: uuidv4(), seq: ++record.seq, method: 'lifecycle', params: { namespace: [], timestamp: Date.now(), data: { event: 'completed' as const } } });
+        await this.fanOut(record, { type: 'event', event_id: uuid7(), seq: ++record.seq, method: 'lifecycle', params: { namespace: [], timestamp: Date.now(), data: { event: 'completed' as const } } });
       }
 
       // Clean up the in-memory thread record once the client has closed
@@ -1133,7 +1113,7 @@ export class SalesAssistantSkillBuilderLangChainProtocolService {
           const toolName = firstAction?.name ?? task.name;
           const allowedDecisions = firstReview?.allowedDecisions ?? ['approve', 'reject'];
           events.push({
-            type: 'event', event_id: uuidv4(), seq: 0, method: 'input.requested',
+            type: 'event', event_id: uuid7(), seq: 0, method: 'input.requested',
             params: { namespace, timestamp: Date.now(), data: { interrupt_id: int.id ?? `int_${crypto.randomUUID()}`, payload: { actionRequests: [{ name: toolName, args: firstAction?.args ?? {}, allowedDecisions }], reviewConfigs: [{ actionName: toolName, allowedDecisions }] } } },
           });
           continue;
@@ -1143,7 +1123,7 @@ export class SalesAssistantSkillBuilderLangChainProtocolService {
         if (hitlRequest?.type === 'question' || hitlRequest?.question) {
           const question = (hitlRequest.question ?? hitlRequest.message ?? String(hitlRequest)) as string;
           events.push({
-            type: 'event', event_id: uuidv4(), seq: 0, method: 'input.requested',
+            type: 'event', event_id: uuid7(), seq: 0, method: 'input.requested',
             params: { namespace, timestamp: Date.now(), data: { interrupt_id: int.id ?? `int_${crypto.randomUUID()}`, payload: { actionRequests: [{ name: 'ask_user', args: { question }, allowedDecisions: ['respond'] }], reviewConfigs: [{ actionName: 'ask_user', allowedDecisions: ['respond'] }], isQuestion: true, question } } },
           });
           continue;
@@ -1152,7 +1132,7 @@ export class SalesAssistantSkillBuilderLangChainProtocolService {
         // Fallback: unknown format
         const toolName = task.name ?? 'unknown';
         events.push({
-          type: 'event', event_id: uuidv4(), seq: 0, method: 'input.requested',
+          type: 'event', event_id: uuid7(), seq: 0, method: 'input.requested',
           params: { namespace, timestamp: Date.now(), data: { interrupt_id: int.id ?? `int_${crypto.randomUUID()}`, payload: { actionRequests: [{ name: toolName, args: hitlRequest ?? {}, allowedDecisions: ['approve', 'reject'] }], reviewConfigs: [{ actionName: toolName, allowedDecisions: ['approve', 'reject'] }] } } },
         });
       }
@@ -1209,7 +1189,7 @@ export class SalesAssistantSkillBuilderLangChainProtocolService {
         if (step.interrupt) {
           const interruptId = (step.event.params?.data as any)?.interrupt_id ?? `sim_int_${crypto.randomUUID()}`;
           await this.fanOut(record, {
-            type: 'event', event_id: uuidv4(), seq: ++record.seq,
+            type: 'event', event_id: uuid7(), seq: ++record.seq,
             method: 'lifecycle',
             params: { namespace: [], timestamp: Date.now(), data: { event: 'completed' as const } },
           });
@@ -1227,7 +1207,7 @@ export class SalesAssistantSkillBuilderLangChainProtocolService {
       const errorMsg = err instanceof Error ? err.message : String(err);
       logger.error('[startSimulation] Simulation failed for thread {threadId}: {error}', { threadId, error: errorMsg });
       await this.fanOut(record, {
-        type: 'event', event_id: uuidv4(), seq: ++record.seq,
+        type: 'event', event_id: uuid7(), seq: ++record.seq,
         method: 'lifecycle',
         params: { namespace: [], timestamp: Date.now(), data: { event: 'failed' as const, error: errorMsg } },
       });

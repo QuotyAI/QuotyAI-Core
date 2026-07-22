@@ -114,6 +114,7 @@ ${offeringsSchema}
         return {
             name: SalesSkillTools.GET_AVAILABLE_OFFERINGS,
             tool: llm.tool({
+                name: SalesSkillTools.GET_AVAILABLE_OFFERINGS,
                 description: 'Returns the complete business offerings schema.',
                 execute: async (): Promise<string> => {
                     this.logger.debug('Invoking getAvailableOfferings tool');

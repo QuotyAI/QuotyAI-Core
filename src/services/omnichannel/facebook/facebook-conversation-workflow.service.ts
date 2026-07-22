@@ -6,7 +6,7 @@ import { FacebookChannelLifecycleService } from './facebook-channel-lifecycle.se
 import { FacebookSdkService } from './facebook-sdk.service.js';
 import { UnifiedChatbotService } from '../../assistants/unified-sales-assistant-chatbot.service.js';
 import { FacebookChannelInput } from '../../assistants/inbox-adapters/channel-inputs.js';
-import { eventBus } from '../../event-bus.js';
+import { eventBus } from '../../realtime-event-bus-for-frontend.js';
 import { OmnichannelMessageAttachmentsService, RawAttachment, NativeInboxMessageAttachment } from '../shared/omnichannel-message-attachments.service.js';
 import { BusinessCodeBaseEnvironmentName } from '../../../schemas/enums.schema.js';
 import {

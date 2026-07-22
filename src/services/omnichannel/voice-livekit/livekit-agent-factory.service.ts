@@ -4,6 +4,7 @@ import {
   defineAgent,
   inference,
   initializeLogger,
+  llm,
   voice,
 } from '@livekit/agents';
 import * as silero from '@livekit/agents-plugin-silero';
@@ -22,6 +23,7 @@ import { TranscriptHandler } from '../../../ai-agents/chat-reply-deepagent/livek
 import { VoiceTranscriptService } from '../../voice-transcript.service.js';
 import { SalesSkillToolName } from '../../../ai-agents/chat-reply-deepagent/sales-skills/sales-skills-tools.constants.js';
 import { LivekitTool } from '../../../ai-agents/chat-reply-deepagent/sales-skills/simplified-order-input-tools.handler.js';
+import { ISkilledAgentRunContext } from '../../../ai-agents/chat-reply-deepagent/sales-skills/sales-skill-channel-contexts.interfaces.js';
 import { LlmConfigService } from '../../../services/llm-config.service.js';
 import { LivekitVoiceAdapter, LivekitVoiceRunContextInput } from '../../assistants/inbox-adapters/livekit-voice.adapter.js';
 import { LLMAgentId, VoiceInboxChannelType } from '../../../schemas/enums.schema.js';
@@ -84,10 +86,9 @@ export async function createInstance(
     // Build instructions using skills and prompt builder
     const skillsInstructions = await skillsService.getSkillsInstructions(runContext);
     const tools = await skillsService.getLivekitTools(runContext);
-    const livekitToolSet = tools.reduce((acc, tool: LivekitTool) => {
-      acc[tool.name] = tool.tool;
-      return acc;
-    }, {} as Record<string, any>);
+    const livekitToolSet = new llm.ToolContext<ISkilledAgentRunContext>(
+      tools.map(t => t.tool as llm.ToolContextEntry)
+    );
     const availableToolNames = tools.map((t: LivekitTool) => t.name) as SalesSkillToolName[];
     const { systemPrompt } = await promptBuilder.buildSystemPrompt(runContext, skillsInstructions);
     const humanPrompt = promptBuilder.buildHumanPrompt(runContext);

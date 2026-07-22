@@ -4,11 +4,10 @@ import { ObjectId, UUID } from 'mongodb';
 import { SystemMessage, HumanMessage } from '@langchain/core/messages';
 import { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import { initChatModel } from 'langchain/chat_models/universal';
-import { LangchainObservabilityService } from '../../../../services/observability/langchain-observability.service.js';
+import { createMongoDBLangChainTracer } from '../../../../services/observability/langchain-observability.service.js';
+import { ObservabilityStorage } from '../../../../storage/observability-storage.js';
 import { cleaningServicesStep1Example, italianRestaurantStep1Example, lakesideRetreatStep1Example } from '../executables-examples.js';
 import { BusinessEntity } from '../../../../schemas/businesses/business-entities.schema.js';
-import type { LangchainObservabilityContextWithoutLangchainRunId } from '../../../../collections/observability.collections.js';
-import type { LangchainObservabilityContext } from '../../../../collections/observability.collections.js';
 import { LLMAgentId } from '../../../../schemas/enums.schema.js';
 import { LangchainInitModelConfigDoc } from '../../../../collections/byok.collections.js';
 
@@ -68,7 +67,7 @@ export class AiOfferingsJsonSchemaGenerationAgentService {
   private readonly logger = getLogger(AiOfferingsJsonSchemaGenerationAgentService.name);
 
   constructor(
-    private readonly langchainObservabilityService: LangchainObservabilityService,
+    private readonly observabilityStorage: ObservabilityStorage,
   ) { }
 
   async generateJsonSchema(request: OfferingsJsonSchemaGenerationRequest, llmConfig: LangchainInitModelConfigDoc, businessEntityId: ObjectId, tenantId: ObjectId, buildId?: ObjectId): Promise<GeneratedOfferingsJsonSchema> {
@@ -80,31 +79,22 @@ export class AiOfferingsJsonSchemaGenerationAgentService {
       });
 
       // Build observability context
-      const langchainObservabilityContext: LangchainObservabilityContext = {
-        _id: new ObjectId(),
-        langchainRunId: new UUID().toString(),
+      const traceId = new UUID().toString();
+      const businessContext = {
         tenantId,
         businessEntityId,
-        llmAgentId: LLMAgentId.AI_OFFERINGS_JSON_SCHEMA_GENERATION,
-        llmAgentDescription: 'Offerings Schema Generation',
-        assistantBuildId: buildId,
-        llmProvider: llmConfig.provider,
-        llmModel: llmConfig.model,
-        llmBaseUrl: llmConfig.baseUrl,
-        llmSelectionStrategy: llmConfig.selectionStrategy,
-        llmModelConfigCount: llmConfig.modelConfigs?.length,
-        llmModelConfigId: llmConfig._modelConfigId,
-        llmOverrideId: llmConfig._llmOverrideId,
+        agentType: LLMAgentId.AI_OFFERINGS_JSON_SCHEMA_GENERATION,
+        agentDescription: 'Offerings Schema Generation',
       };
 
       // Step 1: Extract high-level structure — categories, groups, property scaffolding
       this.logger.info('Step 1/3: Extracting schema structure and categories');
-      const blueprint = await this.extractSchemaBlueprint(request, llm as unknown as BaseChatModel, langchainObservabilityContext);
+      const blueprint = await this.extractSchemaBlueprint(request, llm as unknown as BaseChatModel, traceId, businessContext);
       this.logger.info(`  -> Found ${blueprint.categories.length} categories: ${blueprint.categories.map(c => c.name).join(', ')}`);
 
       // Step 2: For each category, run a focused LLM call to get exact enum values and detailed types
       this.logger.info('Step 2/3: Enriching each category with detailed properties and enums');
-      const enrichedCategories = await this.enrichCategories(blueprint, request, llm as unknown as BaseChatModel, langchainObservabilityContext);
+      const enrichedCategories = await this.enrichCategories(blueprint, request, llm as unknown as BaseChatModel, traceId, businessContext);
       this.logger.info(`  -> Enriched ${enrichedCategories.length} categories`);
 
       // Step 3: Assemble everything into a clean, validated JSON Schema
@@ -123,7 +113,7 @@ export class AiOfferingsJsonSchemaGenerationAgentService {
 
   // ===================== STEP 1: Extract Schema Blueprint =====================
 
-  private async extractSchemaBlueprint(request: OfferingsJsonSchemaGenerationRequest, llm: BaseChatModel, langchainObservabilityContext: LangchainObservabilityContextWithoutLangchainRunId): Promise<{ categories: CategoryBlueprint[] }> {
+  private async extractSchemaBlueprint(request: OfferingsJsonSchemaGenerationRequest, llm: BaseChatModel, traceId: string, businessContext: { tenantId: ObjectId; businessEntityId: ObjectId; agentType: string; agentDescription: string }): Promise<{ categories: CategoryBlueprint[] }> {
     const { factsAboutBusiness: inputMessage, feedback, businessEntity } = request;
 
     const systemPrompt = `You are a Senior Solutions Architect specialized in designing JSON Schemas for business offerings.
@@ -189,16 +179,14 @@ ${feedback}
 Analyze the facts above and return the JSON blueprint structure defined in the system prompt.`;
 
     const langchainRunId = new UUID().toString();
-    const langsmithTracer = this.langchainObservabilityService.createTracer({
-      ...langchainObservabilityContext,
-      langchainRunId: langchainRunId,
-      llmAgentDescription: `Offerings Schema Categories Blueprint`,
+    const tracer = createMongoDBLangChainTracer(langchainRunId, this.observabilityStorage, businessContext, {
+      agentDescription: `Offerings Schema Categories Blueprint`,
     });
 
     const result = await llm.invoke([
       new SystemMessage(systemPrompt),
       new HumanMessage(userMessage),
-    ], { callbacks: [langsmithTracer], runId: langchainRunId.toString() });
+    ], { callbacks: [tracer], runId: langchainRunId });
 
     const responseText = this.cleanResponse(result.content as string);
     const parsed: { categories: CategoryBlueprint[] } = JSON.parse(responseText);
@@ -216,7 +204,8 @@ Analyze the facts above and return the JSON blueprint structure defined in the s
     blueprint: { categories: CategoryBlueprint[] },
     request: OfferingsJsonSchemaGenerationRequest,
     llm: BaseChatModel,
-    langchainObservabilityContext: LangchainObservabilityContextWithoutLangchainRunId,
+    traceId: string,
+    businessContext: { tenantId: ObjectId; businessEntityId: ObjectId; agentType: string; agentDescription: string },
   ): Promise<EnrichedCategory[]> {
     const { factsAboutBusiness: inputMessage, feedback, businessEntity } = request;
     const enriched: EnrichedCategory[] = [];
@@ -228,15 +217,13 @@ Analyze the facts above and return the JSON blueprint structure defined in the s
       const userMessage = this.buildEnrichmentUserMessage(category, inputMessage, businessEntity, feedback);
 
       const langchainRunId = new UUID().toString();
-      const langsmithTracer = this.langchainObservabilityService.createTracer({
-        ...langchainObservabilityContext,
-        langchainRunId: langchainRunId,
-        llmAgentDescription: `Offerings Schema Enrichment: ${category.name}`,
+      const tracer = createMongoDBLangChainTracer(langchainRunId, this.observabilityStorage, businessContext, {
+        agentDescription: `Offerings Schema Enrichment: ${category.name}`,
       });
       const result = await llm.invoke([
         new SystemMessage(systemPrompt),
         new HumanMessage(userMessage),
-      ], { callbacks: [langsmithTracer], runId: langchainRunId.toString() });
+      ], { callbacks: [tracer], runId: langchainRunId });
 
       const responseText = this.cleanResponse(result.content as string);
 

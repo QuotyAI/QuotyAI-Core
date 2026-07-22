@@ -7,7 +7,6 @@ export * from './error.schema.js';
 export * from './auth.schema.js';
 export * from './cross-tenant-analytical-events.schema.js';
 export * from './llm-observability.schema.js';
-export * from './langchain-runs.schema.js';
 export * from './rate-limiter.schema.js';
 export * from './webhook-processor.schema.js';
 export * from './file-validation.js';

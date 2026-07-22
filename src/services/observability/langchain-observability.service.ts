@@ -1,355 +1,229 @@
-import { injectable } from 'tsyringe';
-import { BaseTracer, Run } from '@langchain/core/tracers/base';
-import type { LangchainObservabilityContext, LangchainObservabilityRunDoc } from '../../collections/observability.collections.js';
-import type { LangChainRunDoc } from '../../collections/langchain-runs.collection.js';
-import type { TraceSessionDoc } from '../../collections/trace-sessions.collection.js';
+import { BaseCallbackHandler } from '@langchain/core/callbacks/base';
+import type { Serialized } from '@langchain/core/load/serializable';
+import type { BaseMessage } from '@langchain/core/messages';
+import type { LLMResult } from '@langchain/core/outputs';
+import type { ChatModelStreamEvent } from '@langchain/core/language_models/event';
+import type { LangChainRunDoc } from '../../collections/observability.collections.js';
 import { getLogger } from '@logtape/logtape';
 import { ObjectId } from 'mongodb';
-import { uuid7 } from 'langsmith';
-import { NativeInboxChannelType, LlmObservabilitySource } from '../../schemas/enums.schema.js';
+import { injectable } from 'tsyringe';
 import { ObservabilityStorage } from '../../storage/observability-storage.js';
-import { LangChainRunsStorage } from '../../storage/langchain-runs.storage.js';
-import { TraceSessionsStorage } from '../../storage/trace-sessions.storage.js';
-import { LangChainRunTracer } from './langchain-run-tracer.js';
-import {
-    LLMRunResponse,
-    LLMConfig,
-    LangChainRunSchema
-} from '../../schemas/llm-observability.schema.js';
+import { LlmObservabilitySource } from '../../schemas/enums.schema.js';
+import { LLMRunResponse, LangChainRunSchema } from '../../schemas/llm-observability.schema.js';
+import type { Event } from '@langchain/protocol';
+import { LangChainTracer } from '@langchain/core/tracers/tracer_langchain';
+import { uuid7, type LangSmithTracingClientInterface } from 'langsmith';
+import type { RunCreate, RunUpdate } from 'langsmith/schemas';
+import type { CreateLangChainRunInput } from '../../collections/observability.collections.js';
 
-function sanitizeForBson(obj: unknown): unknown {
-    if (obj === null || typeof obj !== 'object') {
-        return obj;
-    }
+const logger = getLogger(['llm-log-handler']);
 
-    if (obj instanceof ObjectId || obj instanceof Date) {
-        return obj;
-    }
+// ── MongoDB LangSmith Client ───────────────────────────
 
-    const seen = new WeakSet<object>();
-
-    const serialize = (value: unknown): unknown => {
-        if (value === null || typeof value !== 'object') {
-            if (typeof value === 'function') {
-                return undefined;
-            }
-            return value;
-        }
-
-        if (value instanceof ObjectId || value instanceof Date) {
-            return value;
-        }
-
-        if (seen.has(value as object)) {
-            return undefined;
-        }
-
-        seen.add(value as object);
-
-        if (Array.isArray(value)) {
-            return value.map(item => serialize(item));
-        }
-
-        const result: Record<string, unknown> = {};
-        for (const key of Object.keys(value as Record<string, unknown>)) {
-            result[key] = serialize((value as Record<string, unknown>)[key]);
-        }
-
-        return result;
-    };
-
-    return serialize(obj);
-}
-
-@injectable()
-class QuotyAILangsmithTracer extends BaseTracer {
-    name = 'QuotyAILangsmithTracer';
-    private readonly logger = getLogger(QuotyAILangsmithTracer.name);
+class MongoDBLangSmithClient implements LangSmithTracingClientInterface {
+    private readonly logger = getLogger('MongoDBLangSmithClient');
 
     constructor(
-        private readonly context: LangchainObservabilityContext,
         private readonly observabilityStorage: ObservabilityStorage,
-    ) {
-        super();
-    }
+        private readonly businessContext?: LangChainRunDoc['businessContext'],
+    ) {}
 
-    /**
-     * Called by BaseTracer only for root runs (no parent_run_id).
-     * Stores the full trace tree as a single document.
-     */
-    protected async persistRun(run: Run): Promise<void> {
-        const now = new Date();
-        const doc: LangchainObservabilityRunDoc = {
-            ...this.context,
-            langchainRawRun: sanitizeForBson(run) as Run,
-            traceId: run.trace_id ?? run.id,
-            createdAt: now,
-        };
-
+    async createRun(run: RunCreate): Promise<void> {
         try {
-            await this.observabilityStorage.insertObservabilityRunDoc(doc);
+            const { child_runs, ...rest } = run;
+            const doc: CreateLangChainRunInput = { ...rest, businessContext: this.businessContext };
+            await this.observabilityStorage.insertLangChainRun(doc);
         } catch (err) {
-            this.logger.error('Failed to persist LangChain root run: {error}', { error: err });
+            this.logger.error('Failed to create run {runId}: {error}', { runId: run.id, error: err });
         }
     }
 
-    /**
-     * Override _endTrace to persist individual child LLM runs as separate
-     * documents. This enables querying by individual LLM call (message_id,
-     * model, etc.) without traversing the nested child_runs tree.
-     *
-     * Root runs are still handled by persistRun() above.
-     */
-    protected override async _endTrace(run: Run): Promise<void> {
-        // Persist child LLM runs as separate documents for queryable indexing
-        if (run.run_type === 'llm' && run.parent_run_id) {
-            const childDoc: LangchainObservabilityRunDoc = {
-                ...this.context,
-                langchainRawRun: sanitizeForBson(run) as Run,
-                langchainRunId: run.id,
-                traceId: run.trace_id,
-                createdAt: new Date(),
-            };
-
-            try {
-                await this.observabilityStorage.insertObservabilityRunDoc(childDoc);
-            } catch (err) {
-                this.logger.error('Failed to persist LangChain child LLM run {runId}: {error}', {
-                    runId: run.id,
-                    error: err,
-                });
-            }
+    async updateRun(runId: string, run: RunUpdate): Promise<void> {
+        try {
+            await this.observabilityStorage.updateLangChainRun(runId, run);
+        } catch (err) {
+            this.logger.error('Failed to update run {runId}: {error}', { runId, error: err });
         }
-
-        await super._endTrace(run);
     }
 }
 
+// ── Factory ─────────────────────────────────────────────
+
+/**
+ * Creates a `LangChainTracer` backed by MongoDB persistence.
+ * The root run (parent_run_id absent) IS the trace session.
+ */
+export function createMongoDBLangChainTracer(
+    traceId: string,
+    observabilityStorage: ObservabilityStorage,
+    businessContext?: LangChainRunDoc['businessContext'],
+    metadata?: Record<string, unknown>,
+    tags?: string[],
+): LangChainTracer {
+    const client = new MongoDBLangSmithClient(observabilityStorage, businessContext);
+    return new LangChainTracer({
+        client,
+        projectName: 'default',
+        metadata: { traceId, ...metadata },
+        tags,
+    });
+}
+
+// ── Observability Query Service ─────────────────────────
+
+/**
+ * Maps `LangChainRunDoc` to `LLMRunResponse` for the API.
+ * LLM provider/model are derived from the run's `extra.metadata`.
+ */
 @injectable()
 export class LangchainObservabilityService {
-    private readonly logger = getLogger(LangchainObservabilityService.name);
+    constructor(private readonly observabilityStorage: ObservabilityStorage) {}
 
-    constructor(
-        private readonly observabilityStorage: ObservabilityStorage,
-        private readonly langChainRunsStorage: LangChainRunsStorage,
-        private readonly traceSessionsStorage: TraceSessionsStorage,
-    ) {
-        this.logger.info('LangchainObservabilityService initialized with local MongoDB storage');
-    }
-
-    // ── Legacy tracer (backward compat) ─────────────────
-
-    createTracer(context: LangchainObservabilityContext): QuotyAILangsmithTracer {
-        return new QuotyAILangsmithTracer(context, this.observabilityStorage);
-    }
-
-    // ── Decoupled tracer (new architecture) ──────────────
-
-    /**
-     * Create a tracer that writes pure LangChain run data to `langchain_runs`.
-     * The caller should create a `TraceSession` separately for business correlation.
-     */
-    createDecoupledTracer(traceId: string): LangChainRunTracer {
-        return new LangChainRunTracer(traceId, this.langChainRunsStorage);
-    }
-
-    /**
-     * Generate a UUID v7 run ID (time-ordered) suitable for use as
-     * a LangChain root run ID. UUID v7 preserves time ordering in
-     * dotted_order calculations.
-     */
-    generateRunId(): string {
-        return uuid7();
-    }
-
-    /**
-     * Create both a TraceSession and a decoupled tracer in one call.
-     * Returns the session, tracer, and traceId for convenience.
-     * The traceId and rootRunId are generated internally — do not pass them.
-     */
-    async createTraceSessionAndTracer(input: Omit<import('../../storage/trace-sessions.storage.js').CreateTraceSessionInput, 'traceId' | 'rootRunId'>): Promise<{ session: TraceSessionDoc; tracer: LangChainRunTracer; traceId: string }> {
-        const traceId = this.generateRunId();
-        const session = await this.traceSessionsStorage.createSession({ ...input, traceId, rootRunId: traceId });
-        const tracer = this.createDecoupledTracer(traceId);
-        return { session, tracer, traceId };
-    }
-
-    // ── Trace session queries ───────────────────────────
-
-    async createTraceSession(input: import('../../storage/trace-sessions.storage.js').CreateTraceSessionInput): Promise<TraceSessionDoc> {
-        return this.traceSessionsStorage.createSession(input);
-    }
-
-    async updateTraceSession(traceId: string, updates: Partial<Pick<TraceSessionDoc, 'status' | 'endTime' | 'deletedAt'>>): Promise<boolean> {
-        return this.traceSessionsStorage.updateSession(traceId, updates);
-    }
-
-    async getTraceSessionByTraceId(traceId: string): Promise<TraceSessionDoc | null> {
-        return this.traceSessionsStorage.findSessionByTraceId(traceId);
-    }
-
-    async getTraceSessionsByBusinessEntity(
-        tenantId: ObjectId,
-        businessEntityId: ObjectId,
-        options?: { limit?: number; before?: Date },
-    ): Promise<TraceSessionDoc[]> {
-        return this.traceSessionsStorage.findSessionsByBusinessEntity(tenantId, businessEntityId, options);
-    }
-
-    async getTraceSessionsByConversation(
-        tenantId: ObjectId,
-        conversationId: string,
-        options?: { limit?: number; before?: Date },
-    ): Promise<TraceSessionDoc[]> {
-        return this.traceSessionsStorage.findSessionsByConversation(tenantId, conversationId, options);
-    }
-
-    async getTraceSessionsByThreadId(threadId: string): Promise<TraceSessionDoc[]> {
-        return this.traceSessionsStorage.findSessionsByThreadId(threadId);
-    }
-
-    async getTraceSessionByPipelineRunId(pipelineRunId: ObjectId): Promise<TraceSessionDoc | null> {
-        return this.traceSessionsStorage.findSessionByPipelineRunId(pipelineRunId);
-    }
-
-    // ── Decoupled run queries ───────────────────────────
-
-    async getRunsByTraceId(traceId: string): Promise<LangChainRunDoc[]> {
-        return this.langChainRunsStorage.findRunsByTraceId(traceId);
-    }
-
-    async getRunsByTraceIdAndType(traceId: string, runType: string): Promise<LangChainRunDoc[]> {
-        return this.langChainRunsStorage.findRunsByTraceIdAndType(traceId, runType);
-    }
-
-    async getRunByRunId(runId: string): Promise<LangChainRunDoc | null> {
-        return this.langChainRunsStorage.findRunByRunId(runId);
-    }
-
-    async getChildRuns(parentRunId: string): Promise<LangChainRunDoc[]> {
-        return this.langChainRunsStorage.findChildRuns(parentRunId);
-    }
-
-    async getRunsByMessageId(messageId: string): Promise<LangChainRunDoc[]> {
-        return this.langChainRunsStorage.findRunsByMessageId(messageId);
-    }
-
-    /**
-     * Get a trace with all its runs (flat, ordered by dottedOrder).
-     * Returns both the business context (session) and the LangChain runs.
-     */
-    async getTraceDetail(traceId: string): Promise<{ session: TraceSessionDoc | null; runs: LangChainRunDoc[] }> {
-        const [session, runs] = await Promise.all([
-            this.traceSessionsStorage.findSessionByTraceId(traceId),
-            this.langChainRunsStorage.findRunsByTraceId(traceId),
-        ]);
-        return { session, runs };
-    }
-
-    // ── Legacy queries (backward compat) ────────────────
-
-    private mapToLLMRunResponse(doc: LangchainObservabilityRunDoc): LLMRunResponse {
-        const run = doc.langchainRawRun;
-        const extraMeta = (run.extra as Record<string, unknown>)?.metadata as Record<string, unknown> ?? {};
-
-        const conversationId = doc.correlationConversationId ?? { channel: NativeInboxChannelType.WHATSAPP, value: '' };
-
-        const llmConfig: LLMConfig = {
-            provider: doc.llmProvider,
-            model: doc.llmModel,
-            baseUrl: doc.llmBaseUrl,
-            selectionStrategy: doc.llmSelectionStrategy,
-            modelConfigCount: doc.llmModelConfigCount,
-            llmModelConfigId: doc.llmModelConfigId,
-            llmOverrideId: doc.llmOverrideId,
-        };
-
-        const metadata = {
-            timestamp: doc.createdAt,
-            version: '1.0',
-            source: LlmObservabilitySource.LANGCHAIN,
-            modelInfo: extraMeta.model_info as Record<string, unknown> | undefined,
-            invocationParams: (run.extra as Record<string, unknown>)?.invocation_params as Record<string, unknown> | undefined,
-            extra: extraMeta,
-            tags: run.tags as string[] | undefined,
-        };
-
+    private mapToLLMRunResponse(doc: LangChainRunDoc): LLMRunResponse {
+        const extraMeta = (doc.extra as Record<string, unknown>)?.metadata as Record<string, unknown> ?? {};
         return {
             _id: doc._id!,
-            runName: run.name as string | undefined,
-            tenantId: doc.tenantId,
-            businessEntityId: doc.businessEntityId,
-            assistantBuildId: doc.assistantBuildId ?? undefined,
-            llmAgentId: doc.llmAgentId,
-            llmAgentDescription: doc.llmAgentDescription,
-            assistantPipelineRunId: doc.assistantPipelineRunId,
-            conversationId,
-            messageId: extraMeta.message_id as string | undefined,
-            channelType: conversationId.channel,
-            llmConfig,
-            metadata,
-            run: LangChainRunSchema.parse(run),
+            runName: doc.name as string | undefined,
+            tenantId: doc.businessContext?.tenantId!,
+            businessEntityId: doc.businessContext?.businessEntityId!,
+            agentType: doc.businessContext?.agentType,
+            agentDescription: doc.businessContext?.agentDescription,
+            traceId: doc.trace_id,
+            metadata: {
+                timestamp: doc.createdAt,
+                version: '1.0',
+                source: LlmObservabilitySource.LANGCHAIN,
+                provider: extraMeta.ls_provider as string | undefined,
+                model: extraMeta.ls_model_name as string | undefined,
+                modelInfo: extraMeta.model_info as Record<string, unknown> | undefined,
+                invocationParams: (doc.extra as Record<string, unknown>)?.invocation_params as Record<string, unknown> | undefined,
+                extra: extraMeta,
+                tags: doc.tags as string[] | undefined,
+            },
+            run: LangChainRunSchema.parse(doc),
             createdAt: doc.createdAt,
         };
     }
 
-    async getByConversation(
-        tenantId: ObjectId,
-        conversationId: string,
-        options?: { limit?: number; before?: Date },
-    ): Promise<LLMRunResponse[]> {
-        const docs = await this.observabilityStorage.findObservabilityRunsByConversation(tenantId, conversationId, options);
-        return docs.map((doc) => this.mapToLLMRunResponse(doc));
+    /** Get a single run by trace ID (root run = the session). */
+    async getById(traceId: string): Promise<LLMRunResponse | null> {
+        const run = await this.observabilityStorage.findRootRunByTraceId(traceId);
+        return run ? this.mapToLLMRunResponse(run) : null;
     }
 
-    async getById(tenantId: ObjectId, traceId: string): Promise<LLMRunResponse | null> {
-        const doc = await this.observabilityStorage.findObservabilityRunById(tenantId, new ObjectId(traceId));
-        return doc ? this.mapToLLMRunResponse(doc) : null;
+    /** Get all runs in a trace. */
+    async getByTraceId(traceId: string): Promise<LLMRunResponse[]> {
+        const runs = await this.observabilityStorage.findRunsByTraceId(traceId);
+        return runs.map((run) => this.mapToLLMRunResponse(run));
     }
 
-    async getByMessageId(tenantId: ObjectId, messageId: string): Promise<LLMRunResponse[]> {
-        const docs = await this.observabilityStorage.findObservabilityRunsByMessageId(tenantId, messageId);
-        return docs.map((doc) => this.mapToLLMRunResponse(doc));
+    /** Get LLM runs for a message. */
+    async getByMessageId(messageId: string): Promise<LLMRunResponse[]> {
+        const runs = await this.observabilityStorage.findRunsByMessageId(messageId);
+        return runs.map((run) => this.mapToLLMRunResponse(run));
     }
 
-    async getByPipelineRunId(tenantId: ObjectId, runId: string): Promise<LLMRunResponse[]> {
-        const docs = await this.observabilityStorage.findObservabilityRunsByPipelineRunId(tenantId, new ObjectId(runId));
-        return docs.map((doc) => this.mapToLLMRunResponse(doc));
-    }
-
-    async getByTraceId(tenantId: ObjectId, traceId: string): Promise<LLMRunResponse[]> {
-        const docs = await this.observabilityStorage.findObservabilityRunsByTraceId(tenantId, traceId);
-        return docs.map((doc) => this.mapToLLMRunResponse(doc));
-    }
-
-    async getByLangchainRunId(tenantId: ObjectId, langchainRunId: string): Promise<LLMRunResponse | null> {
-        const doc = await this.observabilityStorage.findObservabilityRunByLangchainRunId(tenantId, langchainRunId);
-        return doc ? this.mapToLLMRunResponse(doc) : null;
-    }
-
+    /** Get root runs (sessions) for a business entity. */
     async getByBusinessEntity(
         tenantId: ObjectId,
         businessEntityId: ObjectId,
         options?: { limit?: number; before?: Date },
     ): Promise<LLMRunResponse[]> {
-        const docs = await this.observabilityStorage.findObservabilityRunsByBusinessEntity(tenantId, businessEntityId, options);
-        return docs.map((doc) => this.mapToLLMRunResponse(doc));
+        const rootRuns = await this.observabilityStorage.findRootRunsByBusinessEntity(tenantId, businessEntityId, options);
+        return rootRuns.map((run) => this.mapToLLMRunResponse(run));
     }
+}
 
-    async getByBusinessEntityId(
-        tenantId: ObjectId,
-        businessEntityId: ObjectId,
-        options?: { limit?: number; before?: Date },
-    ): Promise<LLMRunResponse[]> {
-        const docs = await this.observabilityStorage.findObservabilityRunsByBusinessEntityId(tenantId, businessEntityId, options);
-        return docs.map((doc) => this.mapToLLMRunResponse(doc));
-    }
+// ── LLM Log Callback Handler (frontend real-time events) ─
 
-    async softDelete(tenantId: ObjectId, traceId: string): Promise<boolean> {
-        return this.observabilityStorage.softDeleteObservabilityRun(tenantId, new ObjectId(traceId));
-    }
+export interface DeepAgentLLMLogHandlerOptions {
+  namespace: string[];
+  seqRef: { current: number };
+  fanOut: (event: Event) => Promise<void>;
+  traceId?: string;
+}
 
-    async softDeleteByConversation(tenantId: ObjectId, conversationId: string): Promise<number> {
-        return this.observabilityStorage.softDeleteObservabilityRunsByConversation(tenantId, conversationId);
+export class DeepAgentLLMLogHandler extends BaseCallbackHandler {
+  name = 'DeepAgentLLMLogHandler';
+  private readonly namespace: string[];
+  private readonly seqRef: { current: number };
+  private readonly fanOut: (event: Event) => Promise<void>;
+  private readonly traceId?: string;
+  private readonly startTimes = new Map<string, number>();
+
+  constructor(opts: DeepAgentLLMLogHandlerOptions) {
+    super();
+    this.namespace = opts.namespace;
+    this.seqRef = opts.seqRef;
+    this.fanOut = opts.fanOut;
+    this.traceId = opts.traceId;
+  }
+
+  private emit(method: string, data: Record<string, unknown>): void {
+    const event: Event = {
+      type: 'event',
+      event_id: uuid7(),
+      seq: ++this.seqRef.current,
+      method,
+      params: { namespace: this.namespace, timestamp: Date.now(), data },
+    } as Event;
+    this.fanOut(event).catch((err) => {
+      logger.warn('[DeepAgentLLMLogHandler] Failed to fanOut event: {error}', { error: err });
+    });
+  }
+
+  private emitLLMLog(eventType: string, payload: Record<string, unknown>): void {
+    this.emit('custom', { name: 'llm-log', payload: { event: eventType, traceId: this.traceId, ...payload } });
+  }
+
+  private extractModelName(llm: Serialized): string | undefined {
+    try {
+      const id = llm?.id;
+      if (Array.isArray(id) && id.length > 0) return id[id.length - 1];
+      const kwargs = (llm as unknown as Record<string, unknown>)?.kwargs as Record<string, unknown> | undefined;
+      return (kwargs?.['model_name'] ?? kwargs?.['model']) as string | undefined;
+    } catch { return undefined; }
+  }
+
+  private extractMessageCount(messages: BaseMessage[][]): number {
+    return messages.reduce((sum, batch) => sum + batch.length, 0);
+  }
+
+  private getDurationMs(runId: string): number | undefined {
+    const start = this.startTimes.get(runId);
+    if (start == null) return undefined;
+    this.startTimes.delete(runId);
+    return Date.now() - start;
+  }
+
+  async handleChatModelStart(llm: Serialized, messages: BaseMessage[][], runId: string, parentRunId?: string): Promise<void> {
+    this.startTimes.set(runId, Date.now());
+    this.emitLLMLog('llm-start', { runId, parentRunId, modelName: this.extractModelName(llm), messageCount: this.extractMessageCount(messages) });
+  }
+
+  async handleChatModelStreamEvent(event: ChatModelStreamEvent, runId: string, parentRunId?: string): Promise<void> {
+    if (event.event === 'content-block-finish' && event.content.type === 'reasoning') {
+      this.emitLLMLog('thinking-finish', { runId, parentRunId });
+    } else if (event.event === 'message-finish') {
+      this.emitLLMLog('message-finish', { runId, parentRunId });
     }
+  }
+
+  async handleLLMEnd(output: LLMResult, runId: string, parentRunId?: string): Promise<void> {
+    const tokenUsage = output.llmOutput?.tokenUsage as { promptTokens?: number; completionTokens?: number; totalTokens?: number } | undefined;
+    this.emitLLMLog('llm-end', {
+      runId, parentRunId,
+      tokenUsage: tokenUsage ? { promptTokens: tokenUsage.promptTokens, completionTokens: tokenUsage.completionTokens, totalTokens: tokenUsage.totalTokens } : undefined,
+      durationMs: this.getDurationMs(runId),
+    });
+  }
+
+  async handleLLMError(err: any, runId: string, parentRunId?: string): Promise<void> {
+    this.emitLLMLog('llm-error', {
+      runId, parentRunId,
+      errorMessage: err instanceof Error ? err.message : String(err),
+      errorType: err instanceof Error ? err.name : undefined,
+      durationMs: this.getDurationMs(runId),
+    });
+  }
 }

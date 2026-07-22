@@ -3,8 +3,9 @@ import { getLogger } from '@logtape/logtape';
 import { ObjectId, UUID } from 'mongodb';
 import { SystemMessage, HumanMessage } from '@langchain/core/messages';
 import { initChatModel } from 'langchain/chat_models/universal';
-import { LangchainObservabilityService } from '../../../../services/observability/langchain-observability.service.js';
-import type { LangchainObservabilityContext } from '../../../../collections/observability.collections.js';
+import { createMongoDBLangChainTracer } from '../../../../services/observability/langchain-observability.service.js';
+import { ObservabilityStorage } from '../../../../storage/observability-storage.js';
+
 import { LLMAgentId } from '../../../../schemas/enums.schema.js';
 import { BusinessEntity } from '../../../../schemas/businesses/business-entities.schema.js';
 import { LangchainInitModelConfigDoc } from '../../../../collections/byok.collections.js';
@@ -29,7 +30,7 @@ export class AiOrderJsonSchemaGenerationAgentService {
   private readonly logger = getLogger(AiOrderJsonSchemaGenerationAgentService.name);
 
   constructor(
-    private readonly observabilityService: LangchainObservabilityService,
+    private readonly observabilityStorage: ObservabilityStorage,
   ) { }
 
   async generateJsonSchema(request: OrderJsonSchemaGenerationRequest, llmConfig: LangchainInitModelConfigDoc, businessEntityId: ObjectId, tenantId: ObjectId, buildId?: ObjectId): Promise<GeneratedOrderJsonSchema> {
@@ -43,28 +44,17 @@ export class AiOrderJsonSchemaGenerationAgentService {
         ...llmConfig.additionalConfig,
       });
 
-      const langchainObservabilityContext: LangchainObservabilityContext = {
-        _id: new ObjectId(),
-        langchainRunId: new UUID().toString(),
+      const traceId = new UUID().toString();
+      const tracer = createMongoDBLangChainTracer(traceId, this.observabilityStorage, {
         tenantId,
         businessEntityId,
-        llmAgentId: LLMAgentId.AI_ORDER_JSON_SCHEMA_GENERATION,
-        llmAgentDescription: 'Order Schema Generation',
-        assistantBuildId: buildId,
-        llmProvider: llmConfig.provider,
-        llmModel: llmConfig.model,
-        llmBaseUrl: llmConfig.baseUrl,
-        llmSelectionStrategy: llmConfig.selectionStrategy,
-        llmModelConfigCount: llmConfig.modelConfigs?.length,
-        llmModelConfigId: llmConfig._modelConfigId,
-        llmOverrideId: llmConfig._llmOverrideId,
-      };
-
-      const langsmithTracer = this.observabilityService.createTracer(langchainObservabilityContext);
+        agentType: LLMAgentId.AI_ORDER_JSON_SCHEMA_GENERATION,
+        agentDescription: 'Order Schema Generation',
+      });
       const result = await llm.invoke([
         new SystemMessage(prompt.systemPrompt),
         new HumanMessage(prompt.userMessage)
-      ], { callbacks: [langsmithTracer], runId: langchainObservabilityContext.langchainRunId.toString() });
+      ], { callbacks: [tracer], runId: traceId });
 
       // Clean up the response to ensure it's valid JSON
       let generatedCode = (result.content as string).trim();

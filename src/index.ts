@@ -28,36 +28,6 @@ export { AuthService } from './auth/auth.service.js';
 export { FirebaseAuthProvider } from './auth/firebase-auth.provider.js';
 export { ApiTokenAuthProvider } from './auth/api-token-auth.provider.js';
 
-// ─── Broadcasting Interfaces ─────────────────────────────────────────────────
-export type {
-  IEventBroadcastingService,
-  ISalesAssistantBuilderBroadcastingService,
-  BroadcastMessage,
-} from './services/broadcasting.interface.js';
-export {
-  NoopEventBroadcastingService,
-  NoopSalesAssistantBuilderBroadcastingService,
-  BroadcastOmnichannelUIEventType,
-  BroadcastSalesAssistantBuilderEventType,
-} from './services/broadcasting.interface.js';
-export type {
-  ConversationBroadcastOmnichannelUIEvent,
-  TypingBroadcastOmnichannelUIEvent,
-  BuildStartedBroadcastEvent,
-  BuildCompletedBroadcastEvent,
-  BuildFailedBroadcastEvent,
-  BuildSavedBroadcastEvent,
-  SchemaGenerationStartedBroadcastEvent,
-  SchemaGenerationCompletedBroadcastEvent,
-  SchemaReuseDecidedBroadcastEvent,
-  OfferingsSchemaGeneratedBroadcastEvent,
-  OrderSchemaGeneratedBroadcastEvent,
-  PricingFormulaGeneratedBroadcastEvent,
-  SchedulingFunctionGeneratedBroadcastEvent,
-  OrderValidationGeneratedBroadcastEvent,
-  BroadcastSalesAssistantBuilderEvent,
-} from './services/broadcasting.interface.js';
-
 // ─── Infrastructure Services ─────────────────────────────────────────────────
 export { TenantService } from './services/tenant.service.js';
 export { ApiKeyService } from './services/api-key.service.js';
@@ -181,15 +151,13 @@ export { LlmConfigStorage } from './storage/llm-config-storage.js';
 export { AnalyticsStorage } from './storage/analytics-storage.js';
 export { DialogsStorage } from './storage/dialogs-storage.js';
 export { ObservabilityStorage } from './storage/observability-storage.js';
-export { LangChainRunsStorage } from './storage/langchain-runs.storage.js';
-export { TraceSessionsStorage } from './storage/trace-sessions.storage.js';
 export { VoiceStorage } from './storage/voice-storage.js';
 export { DlqStorage } from './storage/dlq-storage.js';
 export { ChangeStreamWatcher } from './storage/streaming/change-stream-watcher.js';
 
-// ─── Event Bus ───────────────────────────────────────────────────────────────
-export { eventBus } from './services/event-bus.js';
-export type { CoreEvents } from './services/event-bus.js';
+// ─── Realtime Event Bus ──────────────────────────────────────────────────────
+export { eventBus } from './services/realtime-event-bus-for-frontend.js';
+export type { CoreEvents } from './services/realtime-event-bus-for-frontend.js';
 
 
 // ─── Errors ──────────────────────────────────────────────────────────────────

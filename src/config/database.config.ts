@@ -30,7 +30,7 @@ import { CrossTenantAnalyticalEventNotificationDoc } from '../collections/analyt
 import { LlmConfigOverrideDoc } from '../collections/byok.collections.js';
 import { LlmModelConfigDoc } from '../collections/byok.collections.js';
 import { LlmProviderCredentialDoc } from '../collections/byok.collections.js';
-import { LangchainObservabilityRunDoc, SalesAssistantPipelineRunDoc } from '../collections/observability.collections.js';
+import { SalesAssistantPipelineRunDoc, LangChainRunDoc } from '../collections/observability.collections.js';
 import {
   BusinessCodeBaseFileVersionDoc,
   BusinessCodeBaseGenerationDoc,
@@ -134,16 +134,8 @@ export class QuotyAIMongoDb extends Db {
     return this.collection<SalesAssistantPipelineRunDoc>('pipeline-runs');
   }
 
-  public get langchainObservabilityRunsCollection() {
-    return this.collection<LangchainObservabilityRunDoc>('langchain-observability-runs');
-  }
-
   public get langChainRunsCollection() {
-    return this.collection<import('../collections/langchain-runs.collection.js').LangChainRunDoc>('langchain-runs');
-  }
-
-  public get traceSessionsCollection() {
-    return this.collection<import('../collections/trace-sessions.collection.js').TraceSessionDoc>('trace-sessions');
+    return this.collection<LangChainRunDoc>('langchain-runs');
   }
 
   public get llmProviderCredentialsCollection() {
@@ -230,149 +222,108 @@ export const connectToDatabase = async () => {
     // Create unique sparse index on externalId + inboxId for Telegram messages
     await db.collection('native-inbox-telegram-messages').createIndex(
       { externalId: 1, inboxId: 1 },
-      { unique: true, sparse: true, name: 'externalId_inboxId_unique' }
+      { unique: true, sparse: true, name: 'native_inbox_telegram_messages_externalId_inboxId_unique' }
     );
     logger.info('Created unique index on native-inbox-telegram-messages');
 
     // Create unique sparse index on externalId + inboxId for Facebook messages
     await db.collection('native-inbox-facebook-messages').createIndex(
       { externalId: 1, inboxId: 1 },
-      { unique: true, sparse: true, name: 'externalId_inboxId_unique' }
+      { unique: true, sparse: true, name: 'native_inbox_facebook_messages_externalId_inboxId_unique' }
     );
     logger.info('Created unique index on native-inbox-facebook-messages');
 
     // Create cross-tenant analytical events collection and indexes
     await db.collection('cross-tenant-analytical-events').createIndex(
       { tenantId: 1, createdAt: -1 },
-      { name: 'tenantId_createdAt_idx' }
+      { name: 'cross_tenant_analytical_events_tenantId_createdAt_idx' }
     );
     await db.collection('cross-tenant-analytical-events').createIndex(
       { type: 1, createdAt: -1 },
-      { name: 'type_createdAt_idx' }
+      { name: 'cross_tenant_analytical_events_type_createdAt_idx' }
     );
     await db.collection('cross-tenant-analytical-events').createIndex(
       { actorId: 1 },
-      { name: 'actorId_idx' }
+      { name: 'cross_tenant_analytical_events_actorId_idx' }
     );
     logger.info('Created indexes on cross-tenant-analytical-events');
 
     // Create cross-tenant analytical event subscriptions collection and indexes
     await db.collection('cross-tenant-analytical-event-subscriptions').createIndex(
       { tenantId: 1 },
-      { name: 'tenantId_idx' }
+      { name: 'cross_tenant_analytical_event_subscriptions_tenantId_idx' }
     );
     await db.collection('cross-tenant-analytical-event-subscriptions').createIndex(
       { isActive: 1 },
-      { name: 'isActive_idx' }
+      { name: 'cross_tenant_analytical_event_subscriptions_isActive_idx' }
     );
     logger.info('Created indexes on cross-tenant-analytical-event-subscriptions');
 
     // Create cross-tenant analytical event notifications collection and indexes
     await db.collection('cross-tenant-analytical-event-notifications').createIndex(
       { subscriptionId: 1, createdAt: -1 },
-      { name: 'subscriptionId_createdAt_idx' }
+      { name: 'cross_tenant_analytical_event_notifications_subscriptionId_createdAt_idx' }
     );
     await db.collection('cross-tenant-analytical-event-notifications').createIndex(
       { deliveryStatus: 1 },
-      { name: 'deliveryStatus_idx' }
+      { name: 'cross_tenant_analytical_event_notifications_deliveryStatus_idx' }
     );
     await db.collection('cross-tenant-analytical-event-notifications').createIndex(
       { eventId: 1, subscriptionId: 1 },
-      { unique: true, name: 'eventId_subscriptionId_unique' }
+      { unique: true, name: 'cross_tenant_analytical_event_notifications_eventId_subscriptionId_unique' }
     );
     logger.info('Created indexes on cross-tenant-analytical-event-notifications');
 
-    // Create llm-observability-runs collection and indexes
-    await db.collection('llm-observability-runs').createIndex(
-      { traceId: 1 },
-      { name: 'traceId_idx' }
-    );
-    await db.collection('llm-observability-runs').createIndex(
-      { tenantId: 1, createdAt: -1 },
-      { name: 'tenantId_createdAt_idx' }
-    );
-    await db.collection('llm-observability-runs').createIndex(
-      { spanId: 1 },
-      { unique: true, name: 'spanId_unique' }
-    );
-    await db.collection('llm-observability-runs').createIndex(
-      { correlationConversationId: 1, createdAt: -1 },
-      { name: 'conversationId_createdAt_idx' }
-    );
-    logger.info('Created indexes on llm-observability-runs');
-
-    // Create langchain-runs collection and indexes (decoupled tracing)
+    // Create langchain-runs collection and indexes
     await db.collection('langchain-runs').createIndex(
-      { runId: 1 },
-      { unique: true, name: 'runId_unique' }
+      { id: 1 },
+      { unique: true, name: 'langchain_runs_id_unique' }
     );
     await db.collection('langchain-runs').createIndex(
-      { traceId: 1, dottedOrder: 1 },
-      { name: 'traceId_dottedOrder_idx' }
+      { trace_id: 1, dotted_order: 1 },
+      { name: 'langchain_runs_traceId_dottedOrder_idx' }
     );
     await db.collection('langchain-runs').createIndex(
-      { parentRunId: 1 },
-      { name: 'parentRunId_idx' }
+      { parent_run_id: 1 },
+      { name: 'langchain_runs_parentRunId_idx' }
     );
     await db.collection('langchain-runs').createIndex(
       { 'extra.metadata.message_id': 1 },
-      { name: 'messageId_idx', sparse: true }
+      { name: 'langchain_runs_messageId_idx', sparse: true }
+    );
+    await db.collection('langchain-runs').createIndex(
+      { 'businessContext.tenantId': 1, 'businessContext.businessEntityId': 1, parent_run_id: 1, createdAt: -1 },
+      { name: 'langchain_runs_businessContext_tenant_be_parent_createdAt_idx' }
     );
     logger.info('Created indexes on langchain-runs');
-
-    // Create trace-sessions collection and indexes (business correlation)
-    await db.collection('trace-sessions').createIndex(
-      { tenantId: 1, businessEntityId: 1, createdAt: -1 },
-      { name: 'tenant_be_createdAt_idx' }
-    );
-    await db.collection('trace-sessions').createIndex(
-      { traceId: 1 },
-      { unique: true, name: 'traceId_unique' }
-    );
-    await db.collection('trace-sessions').createIndex(
-      { rootRunId: 1 },
-      { name: 'rootRunId_idx' }
-    );
-    await db.collection('trace-sessions').createIndex(
-      { correlationConversationId: 1, createdAt: -1 },
-      { name: 'conversationId_createdAt_idx' }
-    );
-    await db.collection('trace-sessions').createIndex(
-      { assistantPipelineRunId: 1 },
-      { name: 'pipelineRunId_idx' }
-    );
-    await db.collection('trace-sessions').createIndex(
-      { assistantBuildId: 1 },
-      { name: 'buildId_idx' }
-    );
-    logger.info('Created indexes on trace-sessions');
+    logger.info('Created indexes on langchain-runs');
 
     // Create business-code-base indexes
     await db.collection('business-code-base-file-versions').createIndex(
       { tenantId: 1, businessEntityId: 1, createdAt: -1 },
-      { name: 'tenant_be_createdAt_idx' },
+      { name: 'business_code_base_file_versions_tenant_be_createdAt_idx' },
     );
     await db.collection('business-code-base-generations').createIndex(
       { tenantId: 1, businessEntityId: 1, environment: 1, createdAt: -1 },
-      { name: 'tenant_be_env_createdAt_idx' },
+      { name: 'business_code_base_generations_tenant_be_env_createdAt_idx' },
     );
     await db.collection('business-code-base-generations').createIndex(
       { tenantId: 1, businessEntityId: 1, environment: 1, state: 1 },
-      { name: 'tenant_be_env_state_idx' },
+      { name: 'business_code_base_generations_tenant_be_env_state_idx' },
     );
     await db.collection('business-code-base-staging-areas').createIndex(
       { tenantId: 1, businessEntityId: 1, threadId: 1, state: 1 },
-      { name: 'tenant_be_thread_state_idx' },
+      { name: 'business_code_base_staging_areas_tenant_be_thread_state_idx' },
     );
     await db.collection('business-code-base-environment-events').createIndex(
       { tenantId: 1, businessEntityId: 1, environment: 1, performedAt: -1 },
-      { name: 'tenant_be_env_performedAt_idx' },
+      { name: 'business_code_base_environment_events_tenant_be_env_performedAt_idx' },
     );
     logger.info('Created indexes on business-code-base-*');
 
     await db.collection('thread_metadata').createIndex(
       { tenantId: 1, businessEntityId: 1, lastMessageAt: -1 },
-      { name: 'tenant_be_lastMessageAt_idx' },
+      { name: 'thread_metadata_tenant_be_lastMessageAt_idx' },
     );
     logger.info('Created index on thread_metadata');
 

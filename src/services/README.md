@@ -40,11 +40,10 @@ Business logic services powering QuotyAI's sales assistant platform. This layer 
 ```
 services/
 ├── api-key.service.ts                        # Tenant-scoped API key CRUD
-├── broadcasting.interface.ts                 # WebSocket event broadcasting interfaces
 ├── dialogs.service.ts                        # Curated dialog examples + vector search
 ├── dynamic-runner.service.ts                 # Sandboxed JS execution for generated code
 ├── encryption.service.ts                     # AES-256-GCM envelope encryption (BYOK)
-├── event-bus.ts                              # Type-safe in-process event bus
+├── realtime-event-bus-for-frontend.ts        # Type-safe realtime event bus for frontend broadcasting
 ├── gcp-storage.service.ts                    # Google Cloud Storage operations
 ├── google-calendar.service.ts                # Google Calendar OAuth + integration
 ├── i18n.service.ts                           # Internationalization (EN, VI)
@@ -103,7 +102,7 @@ services/
 | `DialogsService` | `dialogs.service.ts` | Curated dialog examples (RAG training data) with vector-semantic search |
 | `DynamicRunnerService` | `dynamic-runner.service.ts` | Sandboxed JS execution for pricing, scheduling, validation, router/callback functions |
 | `EncryptionService` | `encryption.service.ts` | AES-256-GCM envelope encryption for LLM credentials (master KEK → per-tenant DEK → API keys) |
-| `eventBus` | `event-bus.ts` | Type-safe in-process event bus (conversations, messages, contacts, assistant builds, tenants) |
+| `eventBus` | `realtime-event-bus-for-frontend.ts` | Type-safe realtime event bus for broadcasting backend state changes to frontend via Socket.IO |
 | `GcpStorageService` | `gcp-storage.service.ts` | Google Cloud Storage operations (upload, delete, download, signed URLs) |
 | `GoogleCalendarService` | `google-calendar.service.ts` | Full Google Calendar OAuth: auth, token exchange, availability checking, reservation creation |
 | `I18nService` | `i18n.service.ts` | Internationalization with dot-notation keys and `{{arg}}` interpolation |
@@ -237,9 +236,9 @@ Webhook → WebhookReceiver → Idempotency check → Rate limit
 
 | Service | Purpose |
 |---------|---------|
-| `LangchainObservabilityService` | Trace sessions with business correlation, decoupled tracers, LLM run recording |
+| `LangchainObservabilityService` | Maps LangChainRunDoc to LLMRunResponse, derives LLM config from run metadata |
 | `PipelineRunRecorderService` | Records each pipeline phase (order extraction → router → AI → callbacks → after-run) with timing |
-| `LangChainRunTracer` | Decoupled LangChain tracer that persists full trace trees to MongoDB |
+| `createMongoDBLangChainTracer` | Factory: returns `LangChainTracer` backed by `MongoDBLangSmithClient` (implements `LangSmithTracingClientInterface`) |
 
 ## Onboarding
 

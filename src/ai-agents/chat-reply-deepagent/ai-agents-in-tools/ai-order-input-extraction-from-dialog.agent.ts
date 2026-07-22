@@ -4,7 +4,9 @@ import { SystemMessage, HumanMessage } from '@langchain/core/messages';
 import { initChatModel } from 'langchain/chat_models/universal';
 import { ISkilledAgentRunContext } from '../sales-skills/sales-skill-channel-contexts.interfaces.js';
 import { convertJsonSchemaToZod } from 'zod-from-json-schema';
-import { LangchainObservabilityService } from '../../../services/observability/langchain-observability.service.js';
+import { createMongoDBLangChainTracer } from '../../../services/observability/langchain-observability.service.js';
+import { ObservabilityStorage } from '../../../storage/observability-storage.js';
+import { uuid7 } from 'langsmith';
 import { LLMAgentId } from '../../../schemas/enums.schema.js';
 import { LangchainInitModelConfigDoc } from '../../../collections/byok.collections.js';
 
@@ -23,7 +25,7 @@ interface OrderExtractionRequest {
 export class AiOrderInputExtractionFromDialogAgentService {
   private readonly logger = getLogger(AiOrderInputExtractionFromDialogAgentService.name);
 
-  constructor(private readonly langchainObservabilityService: LangchainObservabilityService) {
+  constructor(private readonly observabilityStorage: ObservabilityStorage) {
     this.logger.info('AiOrderExtractionFromDialogAgentService initialized');
   }
 
@@ -67,20 +69,12 @@ export class AiOrderInputExtractionFromDialogAgentService {
         { method: "jsonSchema" },
       );
 
-      // Create decoupled trace session + tracer
-      const { session, tracer, traceId } = await this.langchainObservabilityService.createTraceSessionAndTracer({
+      const traceId = uuid7();
+      const tracer = createMongoDBLangChainTracer(traceId, this.observabilityStorage, {
         tenantId: context.tenantId,
         businessEntityId: context.businessEntity._id,
         agentType: 'chat-assistant',
         agentDescription: LLMAgentId.AI_ORDER_INPUT_EXTRACTION,
-        llmProvider: llmConfig.provider,
-        llmModel: llmConfig.model,
-        llmBaseUrl: llmConfig.baseUrl,
-        llmSelectionStrategy: llmConfig.selectionStrategy,
-        llmModelConfigCount: llmConfig.modelConfigs?.length,
-        llmModelConfigId: llmConfig._modelConfigId,
-        llmOverrideId: llmConfig._llmOverrideId,
-        correlationConversationId: context.unifiedConversationId,
       });
 
       const inputContent = this.buildDialogInput(extractionRequest);
@@ -90,7 +84,6 @@ export class AiOrderInputExtractionFromDialogAgentService {
         new HumanMessage({ content: inputContent }),
       ], { signal: context.abortSignal, callbacks: [tracer], runId: traceId });
 
-      await this.langchainObservabilityService.updateTraceSession(traceId, { status: 'completed', endTime: Date.now() });
       return extractionResult as Record<string, unknown>;
     } catch (error) {
       const errMsg = error instanceof Error ? error.message : String(error);

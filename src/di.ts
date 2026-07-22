@@ -15,9 +15,6 @@ import { FirebaseAuthProvider } from './auth/firebase-auth.provider.js';
 import { ApiTokenAuthProvider } from './auth/api-token-auth.provider.js';
 import { AuthService } from './auth/auth.service.js';
 
-// ─── Broadcasting ────────────────────────────────────────────────────────────
-// Broadcasting interfaces removed - services now use eventBus directly
-
 // ─── Storage ─────────────────────────────────────────────────────────────────
 import { ConversationStorage } from './storage/omnichannel/conversation-storage.js';
 import { AssistantStorage } from './storage/assistants/assistant-storage.js';

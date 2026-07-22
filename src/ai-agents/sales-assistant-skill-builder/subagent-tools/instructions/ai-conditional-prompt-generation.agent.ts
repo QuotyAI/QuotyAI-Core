@@ -3,9 +3,10 @@ import { getLogger } from '@logtape/logtape';
 import { ObjectId, UUID } from 'mongodb';
 import { SystemMessage, HumanMessage } from '@langchain/core/messages';
 import { initChatModel } from 'langchain/chat_models/universal';
-import { LangchainObservabilityService } from '../../../../services/observability/langchain-observability.service.js';
+import { createMongoDBLangChainTracer } from '../../../../services/observability/langchain-observability.service.js';
+import { ObservabilityStorage } from '../../../../storage/observability-storage.js';
 import { BusinessEntityDoc } from '../../../../collections/businesses.collections.js';
-import type { LangchainObservabilityContext } from '../../../../collections/observability.collections.js';
+
 import { LLMAgentId } from '../../../../schemas/enums.schema.js';
 import { LangchainInitModelConfigDoc } from '../../../../collections/byok.collections.js';
 
@@ -25,7 +26,7 @@ export class AiConditionalPromptGenerationAgentService {
   private readonly logger = getLogger(AiConditionalPromptGenerationAgentService.name);
 
   constructor(
-    private readonly langchainObservabilityService: LangchainObservabilityService,
+    private readonly observabilityStorage: ObservabilityStorage,
   ) { }
 
   async generateCondition(request: ConditionalPromptGenerationRequest, llmConfig: LangchainInitModelConfigDoc, businessEntityId: ObjectId, tenantId: ObjectId, buildId?: ObjectId): Promise<GeneratedConditionFunction> {
@@ -40,29 +41,18 @@ export class AiConditionalPromptGenerationAgentService {
         ...llmConfig.additionalConfig,
       });
 
-      const langchainObservabilityContext: LangchainObservabilityContext = {
-        _id: new ObjectId(),
-        langchainRunId: new UUID().toString(),
+      const traceId = new UUID().toString();
+      const tracer = createMongoDBLangChainTracer(traceId, this.observabilityStorage, {
         tenantId,
         businessEntityId,
-        llmAgentId: LLMAgentId.AI_CONDITIONAL_PROMPT_GENERATION,
-        llmAgentDescription: 'Conditional Prompt Generation',
-        assistantBuildId: buildId,
-        llmProvider: llmConfig.provider,
-        llmModel: llmConfig.model,
-        llmBaseUrl: llmConfig.baseUrl,
-        llmSelectionStrategy: llmConfig.selectionStrategy,
-        llmModelConfigCount: llmConfig.modelConfigs?.length,
-        llmModelConfigId: llmConfig._modelConfigId,
-        llmOverrideId: llmConfig._llmOverrideId,
-      };
-
-      const langsmithTracer = this.langchainObservabilityService.createTracer(langchainObservabilityContext);
+        agentType: LLMAgentId.AI_CONDITIONAL_PROMPT_GENERATION,
+        agentDescription: 'Conditional Prompt Generation',
+      });
 
       const result = await llm.invoke([
         new SystemMessage(prompt.systemPrompt),
         new HumanMessage(prompt.userMessage)
-      ], { callbacks: [langsmithTracer], runId: langchainObservabilityContext.langchainRunId.toString() });
+      ], { callbacks: [tracer], runId: traceId });
 
       const generatedCode = (result.content as string).replace(/^\s*```typescript\s*|\s*```\s*$/g, '').trim();
       this.logger.info(`Successfully generated condition function code (${generatedCode.length} characters)`);
